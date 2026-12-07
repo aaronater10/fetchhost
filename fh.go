@@ -14,4 +14,5 @@ import (
 
 func main () {
 	pkgman.Fmt_Println("test")
+	pkgman.Fmt_Println(pkgman.OS_Args)
 }
