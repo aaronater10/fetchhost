@@ -12,19 +12,68 @@ var Pkg_FuncSameName = pkg.FuncName
 */
 
 ////////////////////////////////////////////////////////////////////
-// Imports - Standard Lib
-import "fmt"
-
-
-////////////////////////////////////////////////////////////////////
-// Imports - External
-
-
-////////////////////////////////////////////////////////////////////
-// Declarations - Standard Lib
-var (
-	Fmt_Println = fmt.Println
+// Imports: Standard Lib
+import (
+	"fmt"
+	"bytes"
+	"context"
+	"errors"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
 )
 
 ////////////////////////////////////////////////////////////////////
-// Declarations - External
+// Imports: External
+import (
+	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/knownhosts"
+)
+
+
+////////////////////////////////////////////////////////////////////
+// Declarations: Standard Lib
+var (
+	Fmt_Println = fmt.Println
+	
+	OS_ReadFile = os.ReadFile
+	
+	Time_Sleep = time.Sleep
+	
+	Strings_Trim = strings.Trim
+	
+	Path_Filepath_Join = filepath.Join
+	
+	Context_WithTimeout = context.WithTimeout
+
+	Net_ParseIP = net.ParseIP
+	Net_JoinHostPort = net.JoinHostPort
+	
+	Errors_Is = errors.Is
+
+)
+
+const (
+	Time_Second = time.Second
+)
+
+type (
+	Bytes_Buffer = bytes.Buffer
+	
+	Sync_Mutex = sync.Mutex
+)
+
+////////////////////////////////////////////////////////////////////
+// Declarations: External
+var (
+	SSH_Dial = ssh.Dial
+	SSH_knownhosts_New = knownhosts.New
+	
+)
+
+type (
+	SSH_ClientConfig = ssh.ClientConfig
+)
