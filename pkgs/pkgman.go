@@ -9,6 +9,11 @@ with an "_" separating the root package name as exampled:
 
 import "pkg"
 var Pkg_FuncSameName = pkg.FuncName
+
+---
+var = funcs, vars
+const = constants
+type = structs
 */
 
 ////////////////////////////////////////////////////////////////////
