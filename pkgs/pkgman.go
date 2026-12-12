@@ -36,6 +36,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -72,6 +73,7 @@ type (
 
 // context
 var (
+	Context_Background = context.Background
 	Context_WithTimeout = context.WithTimeout
 )
 
@@ -86,7 +88,7 @@ var (
 	Crypto_sha256_Sum256 = sha256.Sum256
 )
 
-// embed (the //go:embed lines live in the packages that own the assets)
+// embed
 type (
 	Embed_FS = embed.FS
 )
@@ -150,6 +152,7 @@ type (
 // log/slog
 var (
 	Log_slog_New = slog.New
+	Log_slog_NewRecord = slog.NewRecord
 )
 
 const (
@@ -217,6 +220,16 @@ var (
 	Path_filepath_WalkDir = filepath.WalkDir
 )
 
+// runtime
+var (
+	Runtime_Callers = runtime.Callers
+	Runtime_CallersFrames = runtime.CallersFrames
+)
+
+type (
+	Runtime_Frame = runtime.Frame
+)
+
 // strconv
 var (
 	Strconv_Atoi = strconv.Atoi
@@ -227,7 +240,9 @@ var (
 var (
 	Strings_HasPrefix = strings.HasPrefix
 	Strings_HasSuffix = strings.HasSuffix
+	Strings_IndexByte = strings.IndexByte
 	Strings_Join = strings.Join
+	Strings_LastIndexByte = strings.LastIndexByte
 	Strings_ToLower = strings.ToLower
 	Strings_ToUpper = strings.ToUpper
 	Strings_Trim = strings.Trim
@@ -278,7 +293,7 @@ type (
 	SSH_ClientConfig = ssh.ClientConfig
 )
 
-// golang.org/x/mod/semver (D12)
+// golang.org/x/mod/semver
 var (
 	Semver_Canonical = semver.Canonical
 	Semver_Compare = semver.Compare
