@@ -1,0 +1,258 @@
+{
+    "errman.internal": {
+        "title": "Internal error",
+        "msg": ["Something went wrong inside fetchhost. Run again with FH_DEBUG=1 for details"]
+    },
+
+    "argman.stdin_args": {
+        "title": "Bad args",
+        "msg": [
+            "Can only receive STDIN arguments for target input. ",
+            "Please supply a command first, then your STDIN target(s)"
+        ]
+    },
+    "argman.cmd_not_exist": {
+        "title": "Invalid command \"{item}\"",
+        "msg": [
+            "This command does not exist. ",
+            "Use command \"help\" for list of commands"
+        ]
+    },
+    "argman.opt_bad": {
+        "title": "Bad options",
+        "msg": ["Invalid options specified while using specifier: \"{target}\""]
+    },
+    "argman.opt_dup_specifier": {
+        "title": "Bad syntax",
+        "msg": ["Too many option specifiers used while using specifier: \"{target}\""]
+    },
+    "argman.opt_range_values": {
+        "title": "Bad range values",
+        "msg": ["Can only use numbers while using range specifier: \"{target}\""]
+    },
+    "argman.opt_range_order": {
+        "title": "Bad range",
+        "msg": ["The start range cannot be larger than the end range: \"{target}\""]
+    },
+    "argman.target_syntax": {
+        "title": "Bad target",
+        "msg": [
+            "\"{target}\" is not a valid target. ",
+            "Use [account@]host[=option][:port], for example alice@web1=3:2200"
+        ]
+    },
+    "argman.account_unknown": {
+        "title": "Unknown account",
+        "msg": [
+            "No account named \"{account}\" is set up. ",
+            "Add it with \"fh user-add {account}\""
+        ]
+    },
+    "argman.cannot_use_internal": {
+        "title": "Cannot use \"{item}\" here",
+        "msg": [
+            "Internal commands and section names must be run on their own, ",
+            "not inside a list of commands"
+        ]
+    },
+    "argman.mixed_help_args": {
+        "title": "Bad help request",
+        "msg": [
+            "Help cannot be mixed with other commands. ",
+            "Use \"help\" alone, or \"help <section or command>\""
+        ]
+    },
+
+    "conman.host_unreachable": {
+        "title": "Remote host unreachable",
+        "msg": [
+            "Common causes: Bad hostname/ip, ",
+            "No network access to the host, ",
+            "DNS issues, ",
+            "SSH service not running on the host, ",
+            "Invalid user settings"
+        ]
+    },
+    "conman.user_access": {
+        "title": "User access issue",
+        "msg": [
+            "Common causes: your account does not exist on the remote host, ",
+            "Bad username or password used, or connection issues. please try again"
+        ]
+    },
+    "conman.ssh_key_bad": {
+        "title": "Bad SSH key",
+        "msg": [
+            "SSH private key changed or corrupted and could not be used. ",
+            "Please update your ssh key path or file with \"fh user-update {account}\""
+        ]
+    },
+    "conman.sudo_password": {
+        "title": "User access issue",
+        "msg": [
+            "Bad password potentially used, or connection issues. ",
+            "Please update user password with \"fh user-update {account}\", or try connecting again"
+        ]
+    },
+    "conman.cmd_timeout": {
+        "title": "Command timed out",
+        "msg": [
+            "Command \"{command}\" ran on remote host could not complete within {limit} seconds and timed out. ",
+            "Please try running the command again"
+        ]
+    },
+    "conman.host_key_changed": {
+        "title": "Host key changed",
+        "msg": [
+            "The SSH host key of \"{host}\" does not match the one in {known_hosts}. ",
+            "This can mean the host was rebuilt, or that someone is intercepting the connection. ",
+            "Check with the host's owner before removing the old key"
+        ]
+    },
+    "conman.host_key_unknown": {
+        "title": "Unknown host key",
+        "msg": [
+            "\"{host}\" is not in {known_hosts} and the host key policy is \"strict\". ",
+            "Add the host's key to known_hosts first"
+        ]
+    },
+
+    "dbman.schema_too_new": {
+        "title": "Database needs a newer fetchhost",
+        "msg": [
+            "This database needs fetchhost {needed} or newer. Your version is {current}. ",
+            "Run \"fh update\", or \"fh version-switch {needed}\""
+        ]
+    },
+    "dbman.schema_too_old": {
+        "title": "Database too old",
+        "msg": ["The database \"{file}\" is too old for this fetchhost. Run \"fh db-update\""]
+    },
+    "dbman.name_collision": {
+        "title": "Duplicate name",
+        "msg": ["The name \"{name}\" is used more than once ({where})"]
+    },
+    "dbman.invalid_field": {
+        "title": "Invalid database",
+        "msg": ["The database \"{file}\" has an invalid field at {field}"]
+    },
+    "dbman.danger_command": {
+        "title": "Unsafe command",
+        "msg": [
+            "The command \"{name}\" in \"{file}\" contains \"{match}\", which is not allowed ",
+            "because it can change the remote host"
+        ]
+    },
+    "dbman.custom_skipped": {
+        "title": "Custom entry skipped",
+        "msg": ["The custom entry \"{name}\" in \"{file}\" was skipped: {reason}"]
+    },
+    "dbman.integrity_failed": {
+        "title": "Database check failed",
+        "msg": [
+            "The managed database file \"{file}\" does not match its signed record, so the database was not loaded. ",
+            "Run \"fh db-update\", or \"fh db-switch <tag>\" to restore it"
+        ]
+    },
+
+    "userman.key_file_missing": {
+        "title": "SSH key file not found",
+        "msg": ["Please provide valid absolute path to your private ssh key file"]
+    },
+    "userman.secret_undecryptable": {
+        "title": "Bad password",
+        "msg": [
+            "Password corrupted or could not be decrypted. ",
+            "Please update user password with command \"fh user-update {account}\""
+        ]
+    },
+    "userman.account_exists": {
+        "title": "Account exists",
+        "msg": ["An account named \"{account}\" already exists. Use \"fh user-update {account}\" to change it"]
+    },
+    "userman.no_accounts": {
+        "title": "No accounts",
+        "msg": ["No accounts are set up yet. Run \"fh init\" or \"fh user-add <name>\""]
+    },
+    "userman.auth_failed": {
+        "title": "Sign-in failed",
+        "msg": [
+            "Could not sign in as \"{account}\". Check your network access and credentials, ",
+            "or update them with \"fh user-update {account}\""
+        ]
+    },
+
+    "installman.offline": {
+        "title": "No network",
+        "msg": ["Could not reach the release server. Check your network connection and try again"]
+    },
+    "installman.rate_limited": {
+        "title": "Rate limited",
+        "msg": ["The release server is limiting requests from your address. Try again later"]
+    },
+    "installman.download_failed": {
+        "title": "Download failed",
+        "msg": ["Could not download \"{asset}\". Try again"]
+    },
+    "installman.checksum_mismatch": {
+        "title": "Checksum mismatch",
+        "msg": ["The download \"{asset}\" does not match its published checksum and was not installed"]
+    },
+    "installman.signature_invalid": {
+        "title": "Invalid signature",
+        "msg": ["The checksum file of release {version} is not signed by the fetchhost release key. Nothing was installed"]
+    },
+    "installman.release_missing": {
+        "title": "Release not found",
+        "msg": ["There is no fetchhost release {version}"]
+    },
+    "installman.unsupported_platform": {
+        "title": "Unsupported platform",
+        "msg": ["Release {version} has no build for {platform}"]
+    },
+    "installman.smoke_test_failed": {
+        "title": "New version failed to start",
+        "msg": ["fetchhost {version} was downloaded but did not start correctly, so it was not switched to"]
+    },
+
+    "gitman.offline": {
+        "title": "No network",
+        "msg": ["Could not reach the database repository. Check your network connection and try again"]
+    },
+    "gitman.clone_failed": {
+        "title": "Database download failed",
+        "msg": ["Could not download the database repository"]
+    },
+    "gitman.fetch_failed": {
+        "title": "Database update failed",
+        "msg": ["Could not fetch updates from the database repository"]
+    },
+    "gitman.revision_not_found": {
+        "title": "Database version not found",
+        "msg": ["There is no database tag or commit \"{revision}\""]
+    },
+    "gitman.dirty_files": {
+        "title": "Database files edited",
+        "msg": [
+            "These managed database files were edited: {files}. ",
+            "Managed files must not be edited; put your own commands in the custom files"
+        ]
+    },
+    "gitman.unsigned_commit": {
+        "title": "Unsigned database",
+        "msg": ["The database at \"{revision}\" has no signed manifest and was not applied"]
+    },
+    "gitman.signature_invalid": {
+        "title": "Invalid database signature",
+        "msg": ["The database manifest at \"{revision}\" is not signed by the fetchhost database key and was not applied"]
+    },
+
+    "boot.permissions": {
+        "title": "Permission problem",
+        "msg": ["Could not create or secure \"{path}\""]
+    },
+    "boot.config_invalid": {
+        "title": "Invalid configuration",
+        "msg": ["The configuration \"{file}\" is invalid"]
+    }
+}
