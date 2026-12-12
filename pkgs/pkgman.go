@@ -19,25 +19,28 @@ type = structs
 ////////////////////////////////////////////////////////////////////
 // Imports: Standard Lib
 import (
-	"fmt"
+	"bufio"
 	"bytes"
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/sha256"
+	"embed"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"log/slog"
 	"net"
 	"os"
-	"io"
-	"strconv"
-	"unicode"
-	"bufio"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
-	"crypto/aes"              
-	"crypto/cipher"      
-	"crypto/sha256"          
-	"encoding/base64"
-	"encoding/json"
+	"unicode"
 )
 
 ////////////////////////////////////////////////////////////////////
@@ -45,47 +48,207 @@ import (
 import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
+	"golang.org/x/mod/semver"
 	"golang.org/x/term"
 )
 
 
 ////////////////////////////////////////////////////////////////////
 // Declarations: Standard Lib
+
+// bufio
 var (
-	Fmt_Println = fmt.Println
-	
-	OS_Args = os.Args
-	OS_ReadFile = os.ReadFile
-
-	IO_ReadAll = io.ReadAll
-
 	Bufio_NewReader = bufio.NewReader
-	
-	Time_Sleep = time.Sleep
-	
-	Strings_Trim = strings.Trim
+)
 
-	Strconv_Atoi = strconv.Atoi
-	
-	Path_Filepath_Join = filepath.Join
-	
+// bytes
+var (
+	Bytes_NewReader = bytes.NewReader
+)
+
+type (
+	Bytes_Buffer = bytes.Buffer
+)
+
+// context
+var (
 	Context_WithTimeout = context.WithTimeout
+)
 
-	Net_ParseIP = net.ParseIP
-	Net_JoinHostPort = net.JoinHostPort
+type (
+	Context_Context = context.Context
+)
 
+// crypto/aes, crypto/cipher, crypto/sha256
+var (
 	Crypto_aes_NewCipher = aes.NewCipher
 	Crypto_cipher_NewGCMWithRandomNonce = cipher.NewGCMWithRandomNonce
 	Crypto_sha256_Sum256 = sha256.Sum256
+)
 
-	Encoding_Base64_StdEncoding = base64.StdEncoding
+// embed (the //go:embed lines live in the packages that own the assets)
+type (
+	Embed_FS = embed.FS
+)
 
-	Unicode_ToLower = unicode.ToLower
+// encoding/base64
+var (
+	Encoding_base64_StdEncoding = base64.StdEncoding
+)
 
+// encoding/json
+var (
+	JSON_Marshal = json.Marshal
+	JSON_MarshalIndent = json.MarshalIndent
+	JSON_NewDecoder = json.NewDecoder
 	JSON_Unmarshal = json.Unmarshal
+)
 
+type (
+	JSON_Decoder = json.Decoder
+	JSON_RawMessage = json.RawMessage
+)
+
+// errors
+var (
+	Errors_As = errors.As
 	Errors_Is = errors.Is
+	Errors_New = errors.New
+)
 
+// fmt
+var (
+	Fmt_Errorf = fmt.Errorf
+	Fmt_Fprintf = fmt.Fprintf
+	Fmt_Fprintln = fmt.Fprintln
+	Fmt_Println = fmt.Println
+	Fmt_Sprintf = fmt.Sprintf
+)
+
+// io
+var (
+	IO_EOF = io.EOF
+	IO_ReadAll = io.ReadAll
+)
+
+type (
+	IO_Writer = io.Writer
+)
+
+// io/fs
+var (
+	IO_fs_ErrExist = fs.ErrExist
+	IO_fs_ErrNotExist = fs.ErrNotExist
+)
+
+type (
+	IO_fs_DirEntry = fs.DirEntry
+	IO_fs_FileInfo = fs.FileInfo
+	IO_fs_FileMode = fs.FileMode
+)
+
+// log/slog
+var (
+	Log_slog_New = slog.New
+)
+
+const (
+	Log_slog_LevelDebug = slog.LevelDebug
+	Log_slog_LevelError = slog.LevelError
+	Log_slog_LevelInfo = slog.LevelInfo
+	Log_slog_LevelWarn = slog.LevelWarn
+)
+
+type (
+	Log_slog_Attr = slog.Attr
+	Log_slog_Handler = slog.Handler
+	Log_slog_Level = slog.Level
+	Log_slog_Logger = slog.Logger
+	Log_slog_Record = slog.Record
+)
+
+// net
+var (
+	Net_JoinHostPort = net.JoinHostPort
+	Net_ParseIP = net.ParseIP
+)
+
+// os
+var (
+	OS_Args = os.Args
+	OS_Chmod = os.Chmod
+	OS_Executable = os.Executable
+	OS_Getenv = os.Getenv
+	OS_Lstat = os.Lstat
+	OS_MkdirAll = os.MkdirAll
+	OS_OpenFile = os.OpenFile
+	OS_ReadDir = os.ReadDir
+	OS_ReadFile = os.ReadFile
+	OS_Remove = os.Remove
+	OS_Rename = os.Rename
+	OS_Stat = os.Stat
+	OS_Stderr = os.Stderr
+	OS_Stdout = os.Stdout
+	OS_UserHomeDir = os.UserHomeDir
+	OS_WriteFile = os.WriteFile
+)
+
+const (
+	OS_O_APPEND = os.O_APPEND
+	OS_O_CREATE = os.O_CREATE
+	OS_O_EXCL = os.O_EXCL
+	OS_O_TRUNC = os.O_TRUNC
+	OS_O_WRONLY = os.O_WRONLY
+)
+
+type (
+	OS_File = os.File
+)
+
+// path/filepath
+var (
+	Path_filepath_Abs = filepath.Abs
+	Path_filepath_Base = filepath.Base
+	Path_filepath_Clean = filepath.Clean
+	Path_filepath_Dir = filepath.Dir
+	Path_filepath_EvalSymlinks = filepath.EvalSymlinks
+	Path_filepath_Join = filepath.Join
+	Path_filepath_Rel = filepath.Rel
+	Path_filepath_WalkDir = filepath.WalkDir
+)
+
+// strconv
+var (
+	Strconv_Atoi = strconv.Atoi
+	Strconv_Itoa = strconv.Itoa
+)
+
+// strings
+var (
+	Strings_HasPrefix = strings.HasPrefix
+	Strings_HasSuffix = strings.HasSuffix
+	Strings_Join = strings.Join
+	Strings_ToLower = strings.ToLower
+	Strings_ToUpper = strings.ToUpper
+	Strings_Trim = strings.Trim
+	Strings_TrimPrefix = strings.TrimPrefix
+	Strings_TrimSpace = strings.TrimSpace
+)
+
+type (
+	Strings_Builder = strings.Builder
+)
+
+// sync
+type (
+	Sync_Mutex = sync.Mutex
+	Sync_Once = sync.Once
+)
+
+// time
+var (
+	Time_Now = time.Now
+	Time_Sleep = time.Sleep
 )
 
 const (
@@ -93,21 +256,36 @@ const (
 )
 
 type (
-	Bytes_Buffer = bytes.Buffer
-	
-	Sync_Mutex = sync.Mutex
+	Time_Duration = time.Duration
+	Time_Time = time.Time
+)
+
+// unicode
+var (
+	Unicode_ToLower = unicode.ToLower
 )
 
 ////////////////////////////////////////////////////////////////////
 // Declarations: External
+
+// golang.org/x/crypto/ssh, golang.org/x/crypto/ssh/knownhosts
 var (
 	SSH_Dial = ssh.Dial
 	SSH_knownhosts_New = knownhosts.New
-
-	Term_ReadPassword = term.ReadPassword
-	
 )
 
 type (
 	SSH_ClientConfig = ssh.ClientConfig
+)
+
+// golang.org/x/mod/semver (D12)
+var (
+	Semver_Canonical = semver.Canonical
+	Semver_Compare = semver.Compare
+	Semver_IsValid = semver.IsValid
+)
+
+// golang.org/x/term
+var (
+	Term_ReadPassword = term.ReadPassword
 )
