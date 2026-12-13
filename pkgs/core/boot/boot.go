@@ -11,7 +11,7 @@ import (
 // Options are the inputs main gives to Init.
 type Options struct {
 	Conf       []byte // the built-in fetchhost.conf
-	AppVersion string // build stamp; models.DevAppVersion when not stamped
+	AppVersion string // the app version from main
 	DevRoot    string // folder of fh.go; used in a development run
 
 	// EnsureDB gets the DB folder ready (clones it if missing).
