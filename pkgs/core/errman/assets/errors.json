@@ -251,6 +251,13 @@
         "title": "Permission problem",
         "msg": ["Could not create or secure \"{path}\""]
     },
+    "boot.dev_root": {
+        "title": "Unknown project folder",
+        "msg": [
+            "This development build cannot find the folder that holds fh.go. ",
+            "Build it without -trimpath"
+        ]
+    },
     "boot.config_invalid": {
         "title": "Invalid configuration",
         "msg": ["The configuration \"{file}\" is invalid"]

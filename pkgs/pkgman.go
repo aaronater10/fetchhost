@@ -143,6 +143,11 @@ var (
 	IO_fs_ErrNotExist = fs.ErrNotExist
 )
 
+const (
+	IO_fs_ModePerm = fs.ModePerm
+	IO_fs_ModeSymlink = fs.ModeSymlink
+)
+
 type (
 	IO_fs_DirEntry = fs.DirEntry
 	IO_fs_FileInfo = fs.FileInfo
@@ -181,8 +186,10 @@ var (
 	OS_Args = os.Args
 	OS_Chmod = os.Chmod
 	OS_Executable = os.Executable
+	OS_Exit = os.Exit
 	OS_Getenv = os.Getenv
 	OS_Lstat = os.Lstat
+	OS_Mkdir = os.Mkdir
 	OS_MkdirAll = os.MkdirAll
 	OS_OpenFile = os.OpenFile
 	OS_ReadDir = os.ReadDir
@@ -215,6 +222,7 @@ var (
 	Path_filepath_Clean = filepath.Clean
 	Path_filepath_Dir = filepath.Dir
 	Path_filepath_EvalSymlinks = filepath.EvalSymlinks
+	Path_filepath_IsAbs = filepath.IsAbs
 	Path_filepath_Join = filepath.Join
 	Path_filepath_Rel = filepath.Rel
 	Path_filepath_WalkDir = filepath.WalkDir
@@ -222,6 +230,7 @@ var (
 
 // runtime
 var (
+	Runtime_Caller = runtime.Caller
 	Runtime_Callers = runtime.Callers
 	Runtime_CallersFrames = runtime.CallersFrames
 )
@@ -234,6 +243,7 @@ type (
 var (
 	Strconv_Atoi = strconv.Atoi
 	Strconv_Itoa = strconv.Itoa
+	Strconv_ParseUint = strconv.ParseUint
 )
 
 // strings
