@@ -1,0 +1,122 @@
+package boot
+
+import (
+	"fetchhost/pkgs"
+	"fetchhost/pkgs/core/models"
+)
+
+const confName = "fetchhost.conf"
+
+// parseConf decodes the built-in conf strictly (unknown keys fail) and checks
+// its values.
+func parseConf(data []byte) (models.Conf, Modes, *models.AppError) {
+	var c models.Conf
+	var m Modes
+
+	dec := pkgman.JSON_NewDecoder(pkgman.Bytes_NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&c); err != nil {
+		return c, m, confError(err.Error())
+	}
+	if dec.More() {
+		return c, m, confError("extra data after the end")
+	}
+
+	if err := checkConf(&c); err != "" {
+		return c, m, confError(err)
+	}
+
+	var bad string
+	if m.Dir, bad = parseMode(c.Security.Modes.Dir, "security.modes.dir"); bad != "" {
+		return c, m, confError(bad)
+	}
+	if m.File, bad = parseMode(c.Security.Modes.File, "security.modes.file"); bad != "" {
+		return c, m, confError(bad)
+	}
+	if m.Key, bad = parseMode(c.Security.Modes.Key, "security.modes.key"); bad != "" {
+		return c, m, confError(bad)
+	}
+	return c, m, nil
+}
+
+// checkConf returns what is wrong with c, or "".
+func checkConf(c *models.Conf) string {
+	g := c.General
+	required := []struct{ key, val string }{
+		{"general.default_os", g.DefaultOS},
+		{"general.files.commands", g.Files.Commands},
+		{"general.files.alias", g.Files.Alias},
+		{"general.files.os_linux", g.Files.OSLinux},
+		{"general.files.custom_commands", g.Files.CustomCommands},
+		{"general.files.custom_os_linux", g.Files.CustomOSLinux},
+		{"general.files.log", g.Files.Log},
+		{"general.files.user_conf", g.Files.UserConf},
+		{"general.dirs.user_dir", g.Dirs.UserDir},
+		{"general.dirs.keys", g.Dirs.Keys},
+		{"general.dirs.custom", g.Dirs.Custom},
+		{"general.dirs.state", g.Dirs.State},
+		{"general.dirs.logs", g.Dirs.Logs},
+		{"general.dirs.db_dir", g.Dirs.DBDir},
+		{"conman.known_hosts", c.Conman.KnownHosts},
+		{"errman.debug_env", c.Errman.DebugEnv},
+	}
+	for _, r := range required {
+		if pkgman.Strings_TrimSpace(r.val) == "" {
+			return r.key + " is missing"
+		}
+	}
+
+	s := g.SupportedDBSchema
+	if s.Min < 1 || s.Min > s.Max {
+		return "general.supported_db_schema needs 1 <= min <= max"
+	}
+
+	atLeast := []struct {
+		key      string
+		val, min int
+	}{
+		{"jobman.max_jobs_at_time", c.Jobman.MaxJobsAtTime, 1},
+		{"conman.connect_timeout_sec", c.Conman.ConnectTimeoutSec, 1},
+		{"conman.command_timeout_sec", c.Conman.CommandTimeoutSec, 1},
+		{"errman.log_rotation_max_mb", c.Errman.LogRotationMaxMB, 1},
+		{"errman.log_retention", c.Errman.LogRetention, 0},
+	}
+	for _, a := range atLeast {
+		if a.val < a.min {
+			return a.key + " must be " + pkgman.Strconv_Itoa(a.min) + " or more"
+		}
+	}
+
+	if p := c.Conman.DefaultPort; p < 1 || p > 65535 {
+		return "conman.default_port must be 1 to 65535"
+	}
+
+	switch c.Conman.HostKeyPolicy {
+	case models.HostKeyAcceptNew, models.HostKeyStrict, models.HostKeyAcceptAll:
+	default:
+		return "conman.host_key_policy must be accept-new, strict or accept-all"
+	}
+
+	if len(c.Conman.ExecShell) == 0 {
+		return "conman.exec_shell is empty"
+	}
+	for _, part := range c.Conman.ExecShell {
+		if pkgman.Strings_TrimSpace(part) == "" {
+			return "conman.exec_shell has an empty part"
+		}
+	}
+	return ""
+}
+
+// parseMode reads an octal mode string such as "0700".
+func parseMode(s, key string) (pkgman.IO_fs_FileMode, string) {
+	n, err := pkgman.Strconv_ParseUint(s, 8, 32)
+	if err != nil || len(s) != 4 || s[0] != '0' || n > uint64(pkgman.IO_fs_ModePerm) {
+		return 0, key + " must be an octal mode such as 0700"
+	}
+	return pkgman.IO_fs_FileMode(n), ""
+}
+
+func confError(detail string) *models.AppError {
+	return models.NewAppError("boot.config_invalid", pkgman.Errors_New(detail)).With("file", confName)
+}
