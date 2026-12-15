@@ -1,4 +1,5 @@
 package pkgman
+
 /*
 Package Manager - FetchHost
 
@@ -53,7 +54,6 @@ import (
 	"golang.org/x/term"
 )
 
-
 ////////////////////////////////////////////////////////////////////
 // Declarations: Standard Lib
 
@@ -73,7 +73,7 @@ type (
 
 // context
 var (
-	Context_Background = context.Background
+	Context_Background  = context.Background
 	Context_WithTimeout = context.WithTimeout
 )
 
@@ -83,9 +83,9 @@ type (
 
 // crypto/aes, crypto/cipher, crypto/sha256
 var (
-	Crypto_aes_NewCipher = aes.NewCipher
+	Crypto_aes_NewCipher                = aes.NewCipher
 	Crypto_cipher_NewGCMWithRandomNonce = cipher.NewGCMWithRandomNonce
-	Crypto_sha256_Sum256 = sha256.Sum256
+	Crypto_sha256_Sum256                = sha256.Sum256
 )
 
 // embed
@@ -100,36 +100,36 @@ var (
 
 // encoding/json
 var (
-	JSON_Marshal = json.Marshal
+	JSON_Marshal       = json.Marshal
 	JSON_MarshalIndent = json.MarshalIndent
-	JSON_NewDecoder = json.NewDecoder
-	JSON_Unmarshal = json.Unmarshal
+	JSON_NewDecoder    = json.NewDecoder
+	JSON_Unmarshal     = json.Unmarshal
 )
 
 type (
-	JSON_Decoder = json.Decoder
+	JSON_Decoder    = json.Decoder
 	JSON_RawMessage = json.RawMessage
 )
 
 // errors
 var (
-	Errors_As = errors.As
-	Errors_Is = errors.Is
+	Errors_As  = errors.As
+	Errors_Is  = errors.Is
 	Errors_New = errors.New
 )
 
 // fmt
 var (
-	Fmt_Errorf = fmt.Errorf
-	Fmt_Fprintf = fmt.Fprintf
+	Fmt_Errorf   = fmt.Errorf
+	Fmt_Fprintf  = fmt.Fprintf
 	Fmt_Fprintln = fmt.Fprintln
-	Fmt_Println = fmt.Println
-	Fmt_Sprintf = fmt.Sprintf
+	Fmt_Println  = fmt.Println
+	Fmt_Sprintf  = fmt.Sprintf
 )
 
 // io
 var (
-	IO_EOF = io.EOF
+	IO_EOF     = io.EOF
 	IO_ReadAll = io.ReadAll
 )
 
@@ -139,12 +139,12 @@ type (
 
 // io/fs
 var (
-	IO_fs_ErrExist = fs.ErrExist
+	IO_fs_ErrExist    = fs.ErrExist
 	IO_fs_ErrNotExist = fs.ErrNotExist
 )
 
 const (
-	IO_fs_ModePerm = fs.ModePerm
+	IO_fs_ModePerm    = fs.ModePerm
 	IO_fs_ModeSymlink = fs.ModeSymlink
 )
 
@@ -156,58 +156,58 @@ type (
 
 // log/slog
 var (
-	Log_slog_New = slog.New
+	Log_slog_New       = slog.New
 	Log_slog_NewRecord = slog.NewRecord
 )
 
 const (
 	Log_slog_LevelDebug = slog.LevelDebug
 	Log_slog_LevelError = slog.LevelError
-	Log_slog_LevelInfo = slog.LevelInfo
-	Log_slog_LevelWarn = slog.LevelWarn
+	Log_slog_LevelInfo  = slog.LevelInfo
+	Log_slog_LevelWarn  = slog.LevelWarn
 )
 
 type (
-	Log_slog_Attr = slog.Attr
+	Log_slog_Attr    = slog.Attr
 	Log_slog_Handler = slog.Handler
-	Log_slog_Level = slog.Level
-	Log_slog_Logger = slog.Logger
-	Log_slog_Record = slog.Record
+	Log_slog_Level   = slog.Level
+	Log_slog_Logger  = slog.Logger
+	Log_slog_Record  = slog.Record
 )
 
 // net
 var (
 	Net_JoinHostPort = net.JoinHostPort
-	Net_ParseIP = net.ParseIP
+	Net_ParseIP      = net.ParseIP
 )
 
 // os
 var (
-	OS_Args = os.Args
-	OS_Chmod = os.Chmod
-	OS_Executable = os.Executable
-	OS_Exit = os.Exit
-	OS_Getenv = os.Getenv
-	OS_Lstat = os.Lstat
-	OS_Mkdir = os.Mkdir
-	OS_MkdirAll = os.MkdirAll
-	OS_OpenFile = os.OpenFile
-	OS_ReadDir = os.ReadDir
-	OS_ReadFile = os.ReadFile
-	OS_Remove = os.Remove
-	OS_Rename = os.Rename
-	OS_Stat = os.Stat
-	OS_Stderr = os.Stderr
-	OS_Stdout = os.Stdout
+	OS_Args        = os.Args
+	OS_Chmod       = os.Chmod
+	OS_Executable  = os.Executable
+	OS_Exit        = os.Exit
+	OS_Getenv      = os.Getenv
+	OS_Lstat       = os.Lstat
+	OS_Mkdir       = os.Mkdir
+	OS_MkdirAll    = os.MkdirAll
+	OS_OpenFile    = os.OpenFile
+	OS_ReadDir     = os.ReadDir
+	OS_ReadFile    = os.ReadFile
+	OS_Remove      = os.Remove
+	OS_Rename      = os.Rename
+	OS_Stat        = os.Stat
+	OS_Stderr      = os.Stderr
+	OS_Stdout      = os.Stdout
 	OS_UserHomeDir = os.UserHomeDir
-	OS_WriteFile = os.WriteFile
+	OS_WriteFile   = os.WriteFile
 )
 
 const (
 	OS_O_APPEND = os.O_APPEND
 	OS_O_CREATE = os.O_CREATE
-	OS_O_EXCL = os.O_EXCL
-	OS_O_TRUNC = os.O_TRUNC
+	OS_O_EXCL   = os.O_EXCL
+	OS_O_TRUNC  = os.O_TRUNC
 	OS_O_WRONLY = os.O_WRONLY
 )
 
@@ -217,21 +217,21 @@ type (
 
 // path/filepath
 var (
-	Path_filepath_Abs = filepath.Abs
-	Path_filepath_Base = filepath.Base
-	Path_filepath_Clean = filepath.Clean
-	Path_filepath_Dir = filepath.Dir
+	Path_filepath_Abs          = filepath.Abs
+	Path_filepath_Base         = filepath.Base
+	Path_filepath_Clean        = filepath.Clean
+	Path_filepath_Dir          = filepath.Dir
 	Path_filepath_EvalSymlinks = filepath.EvalSymlinks
-	Path_filepath_IsAbs = filepath.IsAbs
-	Path_filepath_Join = filepath.Join
-	Path_filepath_Rel = filepath.Rel
-	Path_filepath_WalkDir = filepath.WalkDir
+	Path_filepath_IsAbs        = filepath.IsAbs
+	Path_filepath_Join         = filepath.Join
+	Path_filepath_Rel          = filepath.Rel
+	Path_filepath_WalkDir      = filepath.WalkDir
 )
 
 // runtime
 var (
-	Runtime_Caller = runtime.Caller
-	Runtime_Callers = runtime.Callers
+	Runtime_Caller        = runtime.Caller
+	Runtime_Callers       = runtime.Callers
 	Runtime_CallersFrames = runtime.CallersFrames
 )
 
@@ -241,23 +241,23 @@ type (
 
 // strconv
 var (
-	Strconv_Atoi = strconv.Atoi
-	Strconv_Itoa = strconv.Itoa
+	Strconv_Atoi      = strconv.Atoi
+	Strconv_Itoa      = strconv.Itoa
 	Strconv_ParseUint = strconv.ParseUint
 )
 
 // strings
 var (
-	Strings_HasPrefix = strings.HasPrefix
-	Strings_HasSuffix = strings.HasSuffix
-	Strings_IndexByte = strings.IndexByte
-	Strings_Join = strings.Join
+	Strings_HasPrefix     = strings.HasPrefix
+	Strings_HasSuffix     = strings.HasSuffix
+	Strings_IndexByte     = strings.IndexByte
+	Strings_Join          = strings.Join
 	Strings_LastIndexByte = strings.LastIndexByte
-	Strings_ToLower = strings.ToLower
-	Strings_ToUpper = strings.ToUpper
-	Strings_Trim = strings.Trim
-	Strings_TrimPrefix = strings.TrimPrefix
-	Strings_TrimSpace = strings.TrimSpace
+	Strings_ToLower       = strings.ToLower
+	Strings_ToUpper       = strings.ToUpper
+	Strings_Trim          = strings.Trim
+	Strings_TrimPrefix    = strings.TrimPrefix
+	Strings_TrimSpace     = strings.TrimSpace
 )
 
 type (
@@ -267,12 +267,12 @@ type (
 // sync
 type (
 	Sync_Mutex = sync.Mutex
-	Sync_Once = sync.Once
+	Sync_Once  = sync.Once
 )
 
 // time
 var (
-	Time_Now = time.Now
+	Time_Now   = time.Now
 	Time_Sleep = time.Sleep
 )
 
@@ -282,7 +282,7 @@ const (
 
 type (
 	Time_Duration = time.Duration
-	Time_Time = time.Time
+	Time_Time     = time.Time
 )
 
 // unicode
@@ -295,7 +295,7 @@ var (
 
 // golang.org/x/crypto/ssh, golang.org/x/crypto/ssh/knownhosts
 var (
-	SSH_Dial = ssh.Dial
+	SSH_Dial           = ssh.Dial
 	SSH_knownhosts_New = knownhosts.New
 )
 
@@ -306,8 +306,8 @@ type (
 // golang.org/x/mod/semver
 var (
 	Semver_Canonical = semver.Canonical
-	Semver_Compare = semver.Compare
-	Semver_IsValid = semver.IsValid
+	Semver_Compare   = semver.Compare
+	Semver_IsValid   = semver.IsValid
 )
 
 // golang.org/x/term
