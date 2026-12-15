@@ -143,13 +143,20 @@
     "dbman.danger_command": {
         "title": "Unsafe command",
         "msg": [
-            "The command \"{name}\" in \"{file}\" contains \"{match}\", which is not allowed ",
-            "because it can change the remote host"
+            "The command \"{name}\" in \"{file}\" contains \"{match}\": {reason}"
         ]
     },
     "dbman.custom_skipped": {
         "title": "Custom entry skipped",
         "msg": ["The custom entry \"{name}\" in \"{file}\" was skipped: {reason}"]
+    },
+    "dbman.file_missing": {
+        "title": "Database file missing",
+        "msg": ["The database file \"{file}\" could not be read"]
+    },
+    "dbman.platform_unsupported": {
+        "title": "Platform not supported",
+        "msg": ["The platform \"{platform}\" is not supported yet. Only linux is supported"]
     },
     "dbman.integrity_failed": {
         "title": "Database check failed",

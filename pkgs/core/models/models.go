@@ -102,6 +102,7 @@ type RunItem struct {
 	ErrMatch   []string
 	TimeoutSec int
 	ParentNote string
+	Custom     bool // the command text came from a custom DB file
 }
 
 // Plan is the ordered commands to run on each target.

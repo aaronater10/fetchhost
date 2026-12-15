@@ -38,6 +38,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -107,8 +108,11 @@ var (
 )
 
 type (
-	JSON_Decoder    = json.Decoder
-	JSON_RawMessage = json.RawMessage
+	JSON_Decoder            = json.Decoder
+	JSON_Delim              = json.Delim
+	JSON_RawMessage         = json.RawMessage
+	JSON_SyntaxError        = json.SyntaxError
+	JSON_UnmarshalTypeError = json.UnmarshalTypeError
 )
 
 // errors
@@ -239,6 +243,11 @@ type (
 	Runtime_Frame = runtime.Frame
 )
 
+// sort
+var (
+	Sort_Strings = sort.Strings
+)
+
 // strconv
 var (
 	Strconv_Atoi      = strconv.Atoi
@@ -254,6 +263,7 @@ var (
 	Strings_IndexByte     = strings.IndexByte
 	Strings_Join          = strings.Join
 	Strings_LastIndexByte = strings.LastIndexByte
+	Strings_ReplaceAll    = strings.ReplaceAll
 	Strings_ToLower       = strings.ToLower
 	Strings_ToUpper       = strings.ToUpper
 	Strings_Trim          = strings.Trim
