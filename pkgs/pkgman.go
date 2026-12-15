@@ -248,6 +248,7 @@ var (
 
 // strings
 var (
+	Strings_Contains      = strings.Contains
 	Strings_HasPrefix     = strings.HasPrefix
 	Strings_HasSuffix     = strings.HasSuffix
 	Strings_IndexByte     = strings.IndexByte
@@ -257,6 +258,7 @@ var (
 	Strings_ToUpper       = strings.ToUpper
 	Strings_Trim          = strings.Trim
 	Strings_TrimPrefix    = strings.TrimPrefix
+	Strings_TrimRight     = strings.TrimRight
 	Strings_TrimSpace     = strings.TrimSpace
 )
 

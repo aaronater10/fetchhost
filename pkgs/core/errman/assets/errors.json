@@ -136,6 +136,10 @@
         "title": "Invalid database",
         "msg": ["The database \"{file}\" has an invalid field at {field}"]
     },
+    "tools.danger_command": {
+        "title": "Unsafe command",
+        "msg": ["The command contains \"{match}\": {reason}"]
+    },
     "dbman.danger_command": {
         "title": "Unsafe command",
         "msg": [
