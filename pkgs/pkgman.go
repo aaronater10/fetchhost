@@ -49,6 +49,7 @@ import (
 ////////////////////////////////////////////////////////////////////
 // Imports: External
 import (
+	"go.yaml.in/yaml/v3"
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 	"golang.org/x/mod/semver"
@@ -148,8 +149,9 @@ var (
 )
 
 const (
-	IO_fs_ModePerm    = fs.ModePerm
-	IO_fs_ModeSymlink = fs.ModeSymlink
+	IO_fs_ModeCharDevice = fs.ModeCharDevice
+	IO_fs_ModePerm       = fs.ModePerm
+	IO_fs_ModeSymlink    = fs.ModeSymlink
 )
 
 type (
@@ -202,6 +204,7 @@ var (
 	OS_Rename      = os.Rename
 	OS_Stat        = os.Stat
 	OS_Stderr      = os.Stderr
+	OS_Stdin       = os.Stdin
 	OS_Stdout      = os.Stdout
 	OS_UserHomeDir = os.UserHomeDir
 	OS_WriteFile   = os.WriteFile
@@ -258,6 +261,7 @@ var (
 // strings
 var (
 	Strings_Contains      = strings.Contains
+	Strings_Fields        = strings.Fields
 	Strings_HasPrefix     = strings.HasPrefix
 	Strings_HasSuffix     = strings.HasSuffix
 	Strings_IndexByte     = strings.IndexByte
@@ -304,6 +308,23 @@ var (
 
 ////////////////////////////////////////////////////////////////////
 // Declarations: External
+
+// go.yaml.in/yaml/v3
+var (
+	YAML_NewDecoder = yaml.NewDecoder
+)
+
+const (
+	YAML_DocumentNode = yaml.DocumentNode
+	YAML_MappingNode  = yaml.MappingNode
+	YAML_ScalarNode   = yaml.ScalarNode
+	YAML_SequenceNode = yaml.SequenceNode
+	YAML_FlowStyle    = yaml.FlowStyle
+)
+
+type (
+	YAML_Node = yaml.Node
+)
 
 // golang.org/x/crypto/ssh, golang.org/x/crypto/ssh/knownhosts
 var (

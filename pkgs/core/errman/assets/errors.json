@@ -4,6 +4,14 @@
         "msg": ["Something went wrong inside fetchhost. Run again with FH_DEBUG=1 for details"]
     },
 
+    "argman.usage": {
+        "title": "Bad args",
+        "msg": ["Use \"fh <command> <host>\". Type \"fh help\" for more info"]
+    },
+    "argman.stdin_read": {
+        "title": "Bad STDIN",
+        "msg": ["Could not read the target(s) from STDIN"]
+    },
     "argman.stdin_args": {
         "title": "Bad args",
         "msg": [
