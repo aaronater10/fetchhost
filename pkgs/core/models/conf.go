@@ -56,6 +56,7 @@ type ConfUser struct {
 
 type ConfJobman struct {
 	MaxJobsAtTime int `json:"max_jobs_at_time"`
+	MaxTargets    int `json:"max_targets"` // most hosts allowed in one run
 }
 
 type ConfConman struct {

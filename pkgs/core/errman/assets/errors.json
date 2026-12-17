@@ -49,6 +49,13 @@
             "Use [account@]host[=option][:port], for example alice@web1=3:2200"
         ]
     },
+    "argman.too_many_targets": {
+        "title": "Too many targets",
+        "msg": [
+            "One run can have at most {max} targets. ",
+            "Use fewer hosts, or raise \"max_targets\" in your user.conf"
+        ]
+    },
     "argman.account_unknown": {
         "title": "Unknown account",
         "msg": [

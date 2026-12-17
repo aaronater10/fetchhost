@@ -268,6 +268,7 @@ var (
 	Strings_Join          = strings.Join
 	Strings_LastIndexByte = strings.LastIndexByte
 	Strings_ReplaceAll    = strings.ReplaceAll
+	Strings_Split         = strings.Split
 	Strings_ToLower       = strings.ToLower
 	Strings_ToUpper       = strings.ToUpper
 	Strings_Trim          = strings.Trim
