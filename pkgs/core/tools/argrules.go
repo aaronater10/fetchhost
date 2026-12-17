@@ -24,7 +24,8 @@ func flagName(a string) string {
 	return a
 }
 
-// options returns the arguments before "--".
+// options returns the arguments before "--". Only use it to require an option:
+// "--" may be the value of another option, so checks that refuse look at every argument.
 func options(args []string) []string {
 	for i, a := range args {
 		if a == "--" {
@@ -46,11 +47,12 @@ func all(checks ...check) check {
 	}
 }
 
-// denyFlags refuses short options holding any of the letters, and the long options.
+// denyFlags refuses short options holding any of the letters, and the long
+// options in full or shortened (--out is taken as --output). When a safe option
+// is the start of an unsafe one, use denyPrefixes for the unsafe one instead.
 func denyFlags(letters string, long ...string) check {
-	longSet := wordSet(long...)
 	return func(args []string) (string, string) {
-		for _, a := range options(args) {
+		for _, a := range args {
 			switch {
 			case isShort(a):
 				for j := 1; j < len(a); j++ {
@@ -58,8 +60,40 @@ func denyFlags(letters string, long ...string) check {
 						return a, ""
 					}
 				}
-			case isFlag(a) && longSet[flagName(a)]:
-				return a, ""
+			case isFlag(a) && len(a) > 2:
+				for _, l := range long {
+					if pkgman.Strings_HasPrefix(l, flagName(a)) {
+						return a, ""
+					}
+				}
+			}
+		}
+		return "", ""
+	}
+}
+
+// denyPrefixes refuses any argument that starts with one of the prefixes.
+func denyPrefixes(prefixes ...string) check {
+	return func(args []string) (string, string) {
+		for _, a := range args {
+			for _, p := range prefixes {
+				if pkgman.Strings_HasPrefix(a, p) {
+					return a, ""
+				}
+			}
+		}
+		return "", ""
+	}
+}
+
+// denyText refuses any argument that contains one of the parts.
+func denyText(parts ...string) check {
+	return func(args []string) (string, string) {
+		for _, a := range args {
+			for _, p := range parts {
+				if pkgman.Strings_Contains(a, p) {
+					return a, ""
+				}
 			}
 		}
 		return "", ""
@@ -79,11 +113,11 @@ func denyWords(words ...string) check {
 	}
 }
 
-// onlyFlags allows only the listed short letters and long options.
+// onlyFlags allows only the listed short letters and long options, written in full.
 func onlyFlags(letters string, long ...string) check {
 	longSet := wordSet(long...)
 	return func(args []string) (string, string) {
-		for _, a := range options(args) {
+		for _, a := range args {
 			switch {
 			case isShort(a):
 				for j := 1; j < len(a); j++ {
@@ -91,7 +125,7 @@ func onlyFlags(letters string, long ...string) check {
 						return a, ""
 					}
 				}
-			case isFlag(a) && !longSet[flagName(a)]:
+			case isFlag(a) && len(a) > 2 && !longSet[flagName(a)]:
 				return a, ""
 			}
 		}
@@ -119,6 +153,7 @@ func needFlag(letters string, long ...string) check {
 }
 
 // maxArgs allows at most n plain arguments. Values of valueFlags do not count.
+// Wildcards are refused because one can expand into several arguments.
 func maxArgs(n int, valueFlags ...string) check {
 	vals := wordSet(valueFlags...)
 	return func(args []string) (string, string) {
@@ -133,10 +168,40 @@ func maxArgs(n int, valueFlags ...string) check {
 					i++
 				}
 			default:
-				if count++; count > n {
+				if count++; count > n || hasWildcard(a) {
 					return a, ""
 				}
 			}
+		}
+		return "", ""
+	}
+}
+
+func hasWildcard(a string) bool {
+	return pkgman.Strings_IndexByte(a, '*') >= 0 || pkgman.Strings_IndexByte(a, '?') >= 0 ||
+		pkgman.Strings_IndexByte(a, '[') >= 0
+}
+
+// wordTree lists the words allowed at each level of a command such as
+// "ip route show". Words match in full, so a shortened write word is refused.
+// A nil entry allows anything after it; an empty one allows nothing more.
+type wordTree map[string]wordTree
+
+// treeCheck allows the listed options and then only words from the tree.
+func treeCheck(noVal, withVal map[string]bool, tree wordTree) check {
+	return func(args []string) (string, string) {
+		i, bad := skipOptions(args, 0, noVal, withVal)
+		if bad != "" {
+			return bad, ""
+		}
+		path := ""
+		for t := tree; t != nil && i < len(args); i++ {
+			next, ok := t[args[i]]
+			if !ok {
+				return path + args[i], ""
+			}
+			path += args[i] + " "
+			t = next
 		}
 		return "", ""
 	}

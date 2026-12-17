@@ -122,11 +122,14 @@ func sedScriptOK(s string) bool {
 				return false
 			}
 		case 'b', 't', 'T', ':':
+			// sed ends a label at a space, so what follows would be a new command.
+			// Only plain names are read here; the check below refuses the rest.
+			i = skipBlanks(s, i)
 			start := i
-			for i < n && s[i] != ';' && s[i] != '\n' && s[i] != '}' {
+			for i < n && (isNameChar(s[i]) || s[i] == '-' || s[i] == '.') {
 				i++
 			}
-			if c == ':' && pkgman.Strings_TrimSpace(s[start:i]) == "" {
+			if c == ':' && i == start {
 				return false
 			}
 		default:
@@ -269,88 +272,196 @@ func awkCheck(args []string) (string, string) {
 		}
 		progs = plain[:1]
 	}
-	for _, p := range progs {
-		if bad := awkProgramProblem(p); bad != "" {
-			return bad, reasonScript
-		}
-	}
-	return "", ""
+	// awk reads several -e parts as one program, so a statement may span them.
+	return awkProgramProblem(pkgman.Strings_Join(progs, "\n"))
 }
 
-// awkProgramProblem returns the first unsafe part of an awk program, or "".
-func awkProgramProblem(p string) string {
+// What a / means depends on what comes before it.
+const (
+	slashRegex   = iota // after an operator or at the start of a statement
+	slashDivide         // after a value
+	slashUnclear        // awk versions differ, or it depends on the grammar
+)
+
+// awkProgramProblem returns the first unsafe part of an awk program and why, or "".
+// Strings and regexes are skipped, so anything whose end is unclear is refused.
+func awkProgramProblem(p string) (match, reason string) {
 	n := len(p)
 	inPrint := false
-	depth := 0
-	var last byte // last significant character outside strings, for regex detection
+	slash := slashRegex
+	last := byte('\n') // last significant character
+	word := ""         // the word just read, if any
+	var control []bool // for each open "(": does it belong to if, while, for or switch
 	for i := 0; i < n; i++ {
 		c := p[i]
+		if c == ' ' || c == '\t' {
+			continue
+		}
+		prevWord := word
+		word = ""
 		switch {
 		case c == '"':
 			i++
-			for i < n && p[i] != '"' {
+			for i < n && p[i] != '"' && p[i] != '\n' {
 				if p[i] == '\\' {
 					i++
 				}
 				i++
 			}
-			last = '"'
-			continue
-		case c == '/' && regexCanStart(last):
-			i++
-			for i < n && p[i] != '/' {
-				if p[i] == '\\' {
-					i++
-				}
-				i++
+			if i >= n || p[i] != '"' {
+				return "\"", reasonUnclear
 			}
-			last = '/'
-			continue
+			slash = slashDivide
+		case c == '/':
+			switch slash {
+			case slashUnclear:
+				return "/", reasonUnclear
+			case slashDivide:
+				slash = slashRegex
+			default:
+				end, ok := awkRegexEnd(p, i+1)
+				if !ok {
+					return "/", reasonUnclear
+				}
+				i = end
+				slash = slashUnclear
+			}
 		case c == '#':
-			for i < n && p[i] != '\n' {
+			for i+1 < n && p[i+1] != '\n' {
 				i++
 			}
 			continue
-		case isNameChar(c) && !isDigit(c):
+		case c == '\\':
+			// A backslash before a line break joins the lines.
+			if i+1 >= n || p[i+1] != '\n' {
+				return "\\", reasonUnclear
+			}
+			i++
+			word = prevWord
+			continue
+		case c == '\n':
+			// These carry a statement on to the next line.
+			if len(control) > 0 || pkgman.Strings_IndexByte(",&|?:", last) >= 0 {
+				continue
+			}
+			inPrint = false
+			slash = slashRegex
+		case isDigit(c) || c == '.':
+			// awk reads 1e5system as 1e5 and then system, so letters
+			// touching a number are refused, except an exponent.
+			start := i
+			for i+1 < n && (isNameChar(p[i+1]) || p[i+1] == '.') {
+				i++
+			}
+			num := p[start : i+1]
+			if e := pkgman.Strings_IndexByte(num, 'e'); e > 0 {
+				num = num[:e] + num[e+1:]
+			}
+			for j := 0; j < len(num); j++ {
+				if !isDigit(num[j]) && num[j] != '.' {
+					return p[start : i+1], reasonUnclear
+				}
+			}
+			slash = slashDivide
+		case c == ']':
+			slash = slashDivide
+		case isNameChar(c):
 			start := i
 			for i+1 < n && isNameChar(p[i+1]) {
 				i++
 			}
-			switch id := p[start : i+1]; id {
+			word = p[start : i+1]
+			slash = slashDivide
+			switch word {
 			case "system", "getline":
-				return id
+				return word, reasonScript
 			case "print", "printf":
 				inPrint = true
+				slash = slashRegex
+			case "return":
+				slash = slashRegex
+			case "if", "while", "for", "switch", "do", "else", "in", "case", "default",
+				"exit", "next", "nextfile", "break", "continue", "delete", "function", "func":
+				slash = slashUnclear
 			}
 		case c == '@':
-			return "@"
+			return "@", reasonScript
 		case c == '|':
-			if i+1 < n && p[i+1] == '|' {
-				i++
-			} else {
-				return "|"
+			if i+1 >= n || p[i+1] != '|' {
+				return "|", reasonScript
 			}
+			i++
+			slash = slashRegex
 		case c == '>':
-			if inPrint && depth == 0 {
-				return ">"
+			if inPrint && len(control) == 0 {
+				return ">", reasonScript
 			}
+			slash = slashRegex
 		case c == '(':
-			depth++
+			control = append(control, prevWord == "if" || prevWord == "while" ||
+				prevWord == "for" || prevWord == "switch")
+			slash = slashRegex
 		case c == ')':
-			if depth > 0 {
-				depth--
+			if len(control) == 0 {
+				return ")", reasonUnclear
 			}
-		case c == ';' || c == '\n' || c == '{' || c == '}':
+			slash = slashDivide
+			if control[len(control)-1] {
+				slash = slashUnclear // a statement or a regex may follow
+			}
+			control = control[:len(control)-1]
+		case c == ';' || c == '{' || c == '}':
 			inPrint = false
+			slash = slashRegex
+		case (c == '+' || c == '-') && i+1 < n && p[i+1] == c:
+			i++
+			slash = slashUnclear // x++ / 2 divides, but ++ may also come before a value
+		case pkgman.Strings_IndexByte(",!~&=<?:+-*%^", c) >= 0:
+			slash = slashRegex
+		case c == '$':
+			slash = slashUnclear
+		case c < ' ':
+			return "(control character)", reasonUnclear
+		default:
+			slash = slashUnclear
 		}
-		if c != ' ' && c != '\t' {
-			last = c
-		}
+		last = c
 	}
-	return ""
+	return "", ""
 }
 
-// regexCanStart reports whether a / after last starts a regex rather than a division.
-func regexCanStart(last byte) bool {
-	return last == 0 || pkgman.Strings_IndexByte("(,{};!~&|=<>?:+-*%^\n", last) >= 0
+// awkRegexEnd returns the index of the / that ends a regex. It fails when the
+// regex is not closed, or holds a / inside [ ], which only some awks allow.
+func awkRegexEnd(p string, i int) (int, bool) {
+	inSet := false
+	for ; i < len(p); i++ {
+		switch c := p[i]; {
+		case c == '\n':
+			return i, false
+		case c == '\\':
+			i++
+		case c == '/':
+			return i, !inSet
+		case c == '[' && !inSet:
+			inSet = true
+			if i+1 < len(p) && p[i+1] == '^' {
+				i++
+			}
+			if i+1 < len(p) && p[i+1] == ']' {
+				i++ // a ] right after [ is text
+			}
+		case c == '[' && i+1 < len(p) && pkgman.Strings_IndexByte(":.=", p[i+1]) >= 0:
+			// A class such as [:alpha:] has its own ].
+			end := p[i+1]
+			for i += 2; i+1 < len(p) && !(p[i] == end && p[i+1] == ']'); i++ {
+				if p[i] == '/' || p[i] == '\n' {
+					return i, false
+				}
+			}
+			i++
+		case c == ']':
+			inSet = false
+		}
+	}
+	return i, false
 }

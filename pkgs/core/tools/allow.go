@@ -10,8 +10,10 @@ var allowed = map[string]check{
 	"unexpand": nil, "rev": nil, "paste": nil, "join": nil, "comm": nil,
 	"cmp": nil, "diff": nil, "echo": nil, "printf": nil, "seq": nil, "expr": nil,
 	"true": nil, "false": nil, "strings": nil, "od": nil, "hexdump": nil,
-	"zcat": nil, "bzcat": nil, "xzcat": nil, "zstdcat": nil, "lz4cat": nil,
-	"grep": nil, "egrep": nil, "fgrep": nil, "zgrep": nil,
+	"zcat": nil, "bzcat": nil, "xzcat": nil,
+	"zstdcat": onlyFlags("dcfqv", "--decompress", "--stdout", "--force", "--quiet", "--verbose", "--long"),
+	"lz4cat":  all(onlyFlags("dcfqv", "--decompress", "--stdout", "--force", "--quiet", "--verbose"), maxArgs(1)),
+	"grep":    nil, "egrep": nil, "fgrep": nil, "zgrep": nil,
 	"sort": denyFlags("o", "--output", "--compress-program"),
 	"uniq": maxArgs(1, "-f", "-s", "-w", "--skip-fields", "--skip-chars", "--check-chars"),
 	"sed":  sedCheck,
@@ -25,42 +27,46 @@ var allowed = map[string]check{
 	"sha384sum": nil, "sha512sum": nil, "b2sum": nil, "cksum": nil, "sum": nil,
 	"find": denyWords("-delete", "-exec", "-execdir", "-ok", "-okdir",
 		"-fprint", "-fprint0", "-fprintf", "-fls"),
-	"tree": denyFlags("o"),
+	"tree": denyFlags("oR"),
 	"file": denyFlags("C", "--compile"),
 
 	// System and hardware
 	"uname": nil, "arch": nil, "nproc": nil, "getconf": nil, "uptime": nil,
 	"cal": nil, "locale": nil, "printenv": nil, "free": nil, "vmstat": nil,
-	"iostat": nil, "mpstat": nil, "lscpu": nil, "lsblk": nil, "blkid": nil,
+	"iostat": nil, "mpstat": nil, "lscpu": nil, "lsblk": nil,
 	"findmnt": nil, "lspci": nil, "lsusb": nil, "lsmem": nil, "lsmod": nil,
 	"modinfo": nil, "lsns": nil, "lsipc": nil, "lslocks": nil,
 	"getenforce": nil, "sestatus": nil, "aa-status": nil, "apparmor_status": nil,
-	"lvs": nil, "vgs": nil, "pvs": nil, "lvdisplay": nil, "vgdisplay": nil, "pvdisplay": nil,
-	"dmidecode": denyWords("--dump-bin"),
+	"lvs": lvmCheck, "vgs": lvmCheck, "pvs": lvmCheck,
+	"lvdisplay": lvmCheck, "vgdisplay": lvmCheck, "pvdisplay": lvmCheck,
+	"blkid":     denyFlags("cgw", "--cache-file", "--garbage-collect"),
+	"dmidecode": denyPrefixes("--dump-"),
 	"lshw":      denyWords("-dump"),
 	"sensors":   denyFlags("s", "--set"),
-	"date":      denyFlags("s", "--set"),
+	"date":      dateCheck,
 	"hostname": all(onlyFlags("aAdfiIsyn", "--alias", "--all-fqdns", "--domain",
 		"--fqdn", "--long", "--ip-address", "--all-ip-addresses", "--short",
 		"--yp", "--nis"), maxArgs(0)),
 	"sysctl": all(denyFlags("wpf", "--write", "--load", "--system"), denyEquals),
 	"dmesg": denyFlags("CcDEn", "--clear", "--read-clear", "--console-off",
 		"--console-on", "--console-level"),
-	"journalctl": denyFlags("", "--rotate", "--vacuum-size", "--vacuum-time",
+	"journalctl": all(denyFlags("", "--rotate", "--vacuum-size", "--vacuum-time",
 		"--vacuum-files", "--flush", "--sync", "--relinquish-var",
 		"--smart-relinquish-var", "--setup-keys", "--update-catalog"),
+		denyPrefixes("--cursor-")),
 	"mount":  all(onlyFlags("ltv", "--show-labels", "--types", "--verbose"), maxArgs(0, "-t", "--types")),
 	"swapon": all(onlyFlags("s", "--show", "--summary", "--noheadings", "--bytes", "--raw"), maxArgs(0)),
-	"smartctl": onlyFlags("aiHAxcljdqgnVP", "--all", "--info", "--health",
+	"smartctl": all(onlyFlags("aiHAxcljdqgnVP", "--all", "--info", "--health",
 		"--attributes", "--xall", "--capabilities", "--log", "--device", "--json",
 		"--quietmode", "--scan", "--scan-open", "--get", "--nocheck", "--version", "--presets"),
+		denyText("scterc,", "scttempint,")),
 	"mdadm": all(onlyFlags("DEQVsbvYt", "--detail", "--examine", "--query", "--version",
 		"--scan", "--brief", "--verbose", "--detail-platform", "--export", "--test"),
 		needFlag("DEQV", "--detail", "--examine", "--query", "--version", "--detail-platform")),
 	"zfs": verbSpec{verbs: verbs("list", "get", "userspace", "groupspace",
 		"projectspace", "holds", "version"), needVerb: true}.check,
-	"zpool": verbSpec{verbs: verbs("list", "status", "get", "iostat", "history",
-		"version"), needVerb: true}.check,
+	"zpool": all(verbSpec{verbs: verbs("list", "status", "get", "iostat", "history",
+		"version"), needVerb: true}.check, denyFlags("c")),
 
 	// Users and sessions
 	"whoami": nil, "id": nil, "groups": nil, "who": nil, "w": nil, "users": nil,
@@ -73,7 +79,8 @@ var allowed = map[string]check{
 	"env":     all(onlyFlags("0", "--null"), maxArgs(0)),
 
 	// Processes
-	"ps": nil, "pgrep": nil, "pidof": nil, "pstree": nil, "lsof": nil, "pmap": nil,
+	"ps": nil, "pgrep": nil, "pidof": nil, "pstree": nil, "lsof": nil,
+	"pmap":  denyFlags("nN", "--create-rc", "--create-rc-to"),
 	"top":   needFlag("b", "--batch"),
 	"sar":   denyFlags("o"),
 	"fuser": denyFlags("kK", "--kill"),
@@ -103,33 +110,33 @@ var allowed = map[string]check{
 		verbs: verbs("status", "list-locales", "list-keymaps", "list-x11-keymap-models",
 			"list-x11-keymap-layouts", "list-x11-keymap-variants", "list-x11-keymap-options"),
 	}.check,
-	"chronyc": verbSpec{
+	"chronyc": all(verbSpec{
 		noVal:   wordSet("-n", "-c", "-4", "-6", "-a"),
 		withVal: wordSet("-h", "-p"),
 		verbs: verbs("tracking", "sources", "sourcestats", "activity", "ntpdata",
 			"serverstats", "clients", "selectdata", "authdata", "rtcdata"),
 		needVerb: true,
-	}.check,
+	}.check, denyWords("-r"), denyText(" ", "\t", "\n")),
 	"ntpq": all(onlyFlags("pn46w", "--peers", "--numeric"), needFlag("p", "--peers")),
 
 	// Network
-	"ss":      denyFlags("K", "--kill"),
+	"ss":      denyFlags("KD", "--kill", "--diag"),
 	"netstat": nil, "ping": nil, "ping6": nil, "traceroute": nil, "tracepath": nil,
 	"dig": nil, "nslookup": nil, "host": nil,
-	"ip": all(denyWords("-b", "-batch", "--batch", "-force"),
-		denyWords("add", "del", "delete", "change", "replace", "set", "flush",
-			"append", "prepend", "exec", "restore", "attach", "detach")),
+	"ip":       ipCheck,
 	"arp":      denyFlags("dsf", "--delete", "--set", "--file"),
 	"route":    all(onlyFlags("nevCFA46", "--numeric", "--extend", "--verbose"), maxArgs(0, "-A")),
 	"ifconfig": all(onlyFlags("asv"), maxArgs(1)),
 	"iptables": iptablesCheck, "ip6tables": iptablesCheck,
 	"iptables-save":  denyFlags("fM", "--file", "--modprobe"),
 	"ip6tables-save": denyFlags("fM", "--file", "--modprobe"),
-	"nft": verbSpec{
+	// nft joins its arguments and splits them again at ; so it must be refused even quoted.
+	"nft": all(verbSpec{
 		noVal: wordSet("-a", "--handle", "-n", "--numeric", "-s", "--stateless",
 			"-j", "--json", "-N", "-t", "--terse", "-y", "-v", "--version"),
 		verbs: verbs("list"),
-	}.check,
+	}.check, onlyFlags("ansjNtyv", "--handle", "--numeric", "--stateless", "--json", "--terse", "--version"),
+		denyText(";", "\n", "{", "}")),
 	"ufw":          verbSpec{noVal: wordSet("--version"), verbs: verbs("status", "show", "version")}.check,
 	"firewall-cmd": firewallCheck,
 	"resolvectl": verbSpec{
@@ -137,36 +144,40 @@ var allowed = map[string]check{
 		withVal: wordSet("-i", "--interface", "-t", "--type", "-c", "--class", "-p", "--protocol"),
 		verbs:   verbs("status", "query", "statistics", "show-cache", "show-server-state"),
 	}.check,
-	"nmcli": denyWords("modify", "add", "delete", "up", "down", "reload", "connect",
-		"disconnect", "set", "on", "off", "import", "export", "clone", "edit", "load",
-		"hostname", "logging", "reapply"),
-	"openssl": all(verbSpec{verbs: verbs("x509", "version", "verify"), needVerb: true}.check,
-		denyWords("-out", "-keyout", "-writerand")),
+	"nmcli":   nmcliCheck,
+	"openssl": opensslCheck,
 
 	// Packages
 	"rpm": all(firstFlag("qVK", "--query", "--verify", "--version", "--checksig", "--querytags"),
-		denyModes("iUFeE", "--install", "--upgrade", "--freshen", "--erase", "--import",
-			"--rebuilddb", "--initdb", "--setperms", "--setugids", "--restore",
-			"--eval", "--pipe")),
+		denyModes("iUFeE"), denyText("%("),
+		onlyFlags("qVKafgplisdcRPvLA", "--query", "--verify", "--version", "--checksig",
+			"--querytags", "--all", "--file", "--group", "--package", "--whatprovides",
+			"--whatrequires", "--whatconflicts", "--whatobsoletes", "--whatrecommends",
+			"--whatsuggests", "--list", "--info", "--state", "--docfiles", "--configfiles",
+			"--licensefiles", "--dump", "--last", "--changelog", "--changes", "--scripts",
+			"--triggers", "--triggerscripts", "--filetriggers", "--provides", "--requires",
+			"--conflicts", "--obsoletes", "--recommends", "--suggests", "--supplements",
+			"--enhances", "--filesbypkg", "--filecaps", "--fileclass", "--queryformat", "--qf",
+			"--xml", "--json", "--quiet", "--verbose", "--nodigest", "--nosignature", "--nodeps",
+			"--nofiles", "--noscripts", "--nofiledigest", "--nosize", "--nomtime", "--nomode",
+			"--nouser", "--nogroup", "--nolinkto", "--nordev", "--nocaps")),
 	"dpkg": onlyFlags("lLsSpCV", "--list", "--listfiles", "--status", "--search",
 		"--print-avail", "--print-architecture", "--print-foreign-architectures",
 		"--get-selections", "--version", "--audit", "--verify", "--compare-versions"),
 	"dpkg-query": nil,
 	"apt": all(verbSpec{noVal: wordSet("-q", "-qq"), verbs: verbs("list", "show",
-		"policy", "search", "depends", "rdepends", "showsrc"), needVerb: true}.check,
-		denyFlags("oc", "--option", "--config-file")),
+		"policy", "search", "depends", "rdepends", "showsrc"), needVerb: true}.check, aptFlags),
 	"apt-cache": all(verbSpec{noVal: wordSet("-q", "-qq"), verbs: verbs("policy", "show",
 		"showpkg", "showsrc", "search", "depends", "rdepends", "madison", "stats",
-		"pkgnames", "unmet"), needVerb: true}.check,
-		denyFlags("oc", "--option", "--config-file")),
+		"pkgnames", "unmet"), needVerb: true}.check, aptFlags),
 	"dnf": dnfCheck, "yum": dnfCheck,
-	"zypper": verbSpec{
+	"zypper": all(verbSpec{
 		noVal: wordSet("-n", "--non-interactive", "-q", "--quiet", "-x", "--xmlout", "--no-refresh"),
 		verbs: verbs("search", "se", "info", "if", "list-updates", "lu", "repos", "lr",
 			"packages", "pa", "patterns", "pt", "products", "pd", "patches",
 			"list-patches", "lp", "what-provides", "wp", "locks", "ll", "services", "ls"),
 		needVerb: true,
-	}.check,
+	}.check, denyFlags("e", "--export")),
 	"pacman": all(firstFlag("QVT", "--query", "--version", "--deptest"),
 		denyFlags("SRUDFy", "--sync", "--remove", "--upgrade", "--database", "--files", "--refresh")),
 	"snap": verbSpec{verbs: verbs("list", "info", "version", "services", "changes",
@@ -176,7 +187,7 @@ var allowed = map[string]check{
 
 	// Containers
 	"docker": dockerCheck, "podman": dockerCheck, "nerdctl": dockerCheck,
-	"kubectl": verbSpec{
+	"kubectl": all(verbSpec{
 		noVal: wordSet("--insecure-skip-tls-verify"),
 		withVal: wordSet("-n", "--namespace", "--context", "--cluster", "--user",
 			"--kubeconfig", "-s", "--server", "--request-timeout", "-v"),
@@ -188,7 +199,7 @@ var allowed = map[string]check{
 			"config": sub("view", "get-contexts", "current-context", "get-clusters", "get-users"),
 		},
 		needVerb: true,
-	}.check,
+	}.check, denyPrefixes("--output-d", "--profile", "--cache-dir", "--log-dir", "--log-file")),
 }
 
 // Rules that need more than one helper.
@@ -198,12 +209,12 @@ var dnfCheck = all(verbSpec{
 	verbs: verbs("list", "info", "search", "repolist", "provides", "whatprovides",
 		"check-update", "deplist", "repoquery", "updateinfo"),
 	needVerb: true,
-}.check, denyFlags("c", "--setopt", "--config", "--installroot"))
+}.check, denyFlags("c", "--setopt", "--config", "--installroot", "--debugsolver"))
 
 var pipCheck = all(verbSpec{
 	noVal: wordSet("-q", "--quiet", "--disable-pip-version-check", "--no-color", "-v", "--verbose"),
 	verbs: verbs("list", "show", "freeze", "check"),
-}.check, denyFlags("", "--log", "--log-file"))
+}.check, denyFlags("", "--log", "--log-file", "--python"), denyPrefixes("--local-"))
 
 var dockerCheck = verbSpec{
 	noVal:   wordSet("-v", "--version", "-D", "--debug"),
@@ -232,12 +243,158 @@ var iptablesCheck = all(onlyFlags("LSnvxtw", "--list", "--list-rules", "--numeri
 	"--verbose", "--exact", "--line-numbers", "--table", "--wait"),
 	needFlag("LS", "--list", "--list-rules"))
 
+// lvmCheck refuses --config, which can send LVM's log to any file.
+var lvmCheck = denyFlags("", "--config")
+
+// aptFlags allows only display options; -o and -c could change any apt setting.
+var aptFlags = onlyFlags("qanfi", "--quiet", "--all-versions", "--no-all-versions",
+	"--names-only", "--full", "--installed", "--upgradable", "--upgradeable",
+	"--manual-installed", "--recurse", "--important", "--no-recommends", "--no-suggests",
+	"--no-conflicts", "--no-breaks", "--no-replaces", "--no-enhances")
+
+// words builds one tree level where every word allows the same things after it.
+func words(after wordTree, names ...string) wordTree {
+	t := make(wordTree, len(names))
+	for _, n := range names {
+		t[n] = after
+	}
+	return t
+}
+
+// merge joins tree levels into one.
+func merge(levels ...wordTree) wordTree {
+	t := wordTree{}
+	for _, l := range levels {
+		for k, v := range l {
+			t[k] = v
+		}
+	}
+	return t
+}
+
+// ipShow are the words ip takes as "show" for every object. A lone "s" is only
+// added where ip reads it as show: "ip link s" means "ip link set".
+var ipShow = words(nil, "show", "sh", "list", "lst", "ls")
+
+var ipCheck = treeCheck(
+	wordSet("-4", "-6", "-0", "-a", "-all", "-B", "-br", "-brief", "-c", "-color", "-d",
+		"-details", "-h", "-human", "-human-readable", "-iec", "-j", "-json", "-N", "-Numeric",
+		"-o", "-oneline", "-p", "-pretty", "-r", "-resolve", "-s", "-stats", "-statistics",
+		"-t", "-timestamp", "-ts", "-tshort", "-V", "-Version", "--brief", "--color",
+		"--details", "--json", "--oneline", "--pretty", "--stats", "--statistics"),
+	wordSet("-f", "-family", "-n", "-netns", "-l", "-loops", "-rc", "-rcvbuf"),
+	merge(
+		words(merge(ipShow, words(nil, "s")), "a", "addr", "address"),
+		words(merge(ipShow, words(nil, "s", "get")), "r", "ro", "route"),
+		words(merge(ipShow, words(nil, "xstats", "afstats")), "l", "link"),
+		words(merge(ipShow, words(nil, "get")), "n", "ne", "neigh", "neighbor", "neighbour",
+			"nexthop", "tcp_metrics", "tcpmetrics"),
+		words(merge(ipShow, words(nil, "identify", "pids", "list-id")), "netns", "vrf"),
+		words(ipShow, "ru", "rule", "maddr", "maddress", "mroute", "mrule", "ntable", "netconf",
+			"tunnel", "tuntap", "addrlabel", "token", "macsec", "l2tp", "fou", "stats"),
+		words(words(ipShow, "endpoint", "limits"), "mptcp"),
+		words(words(merge(ipShow, words(nil, "get", "count")), "state", "policy"), "xfrm"),
+		words(nil, "monitor", "help"),
+	))
+
+var nmcliCheck = treeCheck(
+	wordSet("-t", "--terse", "-p", "--pretty", "-s", "--show-secrets", "-o", "--overview",
+		"-v", "--version"),
+	wordSet("-c", "--colors", "-f", "--fields", "-g", "--get-values", "-e", "--escape",
+		"-m", "--mode", "-w", "--wait"),
+	merge(
+		words(words(nil, "status", "permissions"), "g", "gen", "general"),
+		words(words(nil, "connectivity"), "n", "net", "networking"),
+		words(words(wordTree{}, "all", "wifi", "wwan"), "r", "radio"),
+		words(words(nil, "show"), "c", "con", "conn", "connection"),
+		words(merge(words(nil, "status", "show"), words(words(nil, "list"), "wifi", "lldp")),
+			"d", "dev", "device"),
+		words(nil, "monitor", "help"),
+	))
+
+// dateCheck allows date to print the time. A plain argument must be a +FORMAT,
+// because anything else sets the clock.
+func dateCheck(args []string) (string, string) {
+	long := wordSet("--utc", "--universal", "--rfc-email", "--rfc-3339", "--iso-8601",
+		"--debug", "--resolution", "--help", "--version")
+	withVal := wordSet("--date", "--file", "--reference")
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--" || (a != "" && a[0] == '+'):
+		case isShort(a):
+			for j := 1; j < len(a); j++ {
+				if a[j] == 'u' || a[j] == 'R' {
+					continue
+				}
+				if a[j] == 'I' {
+					break // the rest is its optional value
+				}
+				if !containsByte("dfr", a[j]) {
+					return a, ""
+				}
+				if j == len(a)-1 {
+					i++ // the value is the next argument
+				}
+				break
+			}
+		case isFlag(a) && withVal[flagName(a)]:
+			if flagName(a) == a {
+				i++
+			}
+		case isFlag(a) && long[flagName(a)]:
+		default:
+			return a, ""
+		}
+	}
+	return "", ""
+}
+
+// opensslCheck allows only listed read options. openssl takes -out, --out and
+// --out=FILE as the same option, so all are compared as "out".
+func opensslCheck(args []string) (string, string) {
+	if len(args) == 0 {
+		return "(missing a subcommand)", ""
+	}
+	flags, ok := opensslFlags[args[0]]
+	if !ok {
+		return args[0], ""
+	}
+	for _, a := range args[1:] {
+		if !isFlag(a) {
+			continue
+		}
+		name := flagName(a)[1:]
+		if len(name) > 1 && name[0] == '-' {
+			name = name[1:]
+		}
+		if !flags[name] {
+			return args[0] + " " + a, ""
+		}
+	}
+	return "", ""
+}
+
+var opensslFlags = map[string]map[string]bool{
+	"version": wordSet("a", "v", "b", "o", "f", "p", "d", "e", "m", "r", "c"),
+	"x509": wordSet("in", "inform", "outform", "noout", "text", "dates", "startdate", "enddate",
+		"subject", "issuer", "serial", "hash", "subject_hash", "issuer_hash", "fingerprint",
+		"purpose", "email", "ocsp_uri", "ocspid", "modulus", "pubkey", "ext", "nameopt",
+		"certopt", "checkend", "checkhost", "checkemail", "checkip", "alias", "md5", "sha1",
+		"sha256", "sha384", "sha512"),
+	"verify": wordSet("CAfile", "CApath", "no-CAfile", "no-CApath", "untrusted", "trusted",
+		"CRLfile", "crl_check", "crl_check_all", "partial_chain", "purpose", "show_chain",
+		"verbose", "nameopt", "verify_hostname", "verify_email", "verify_ip", "x509_strict",
+		"issuer_checks", "attime", "check_ss_sig"),
+}
+
 // serviceCheck allows "service --status-all" and "service NAME status".
+// The name may not hold a / because service would run the file it points to.
 func serviceCheck(args []string) (string, string) {
 	if len(args) == 1 && args[0] == "--status-all" {
 		return "", ""
 	}
-	if len(args) == 2 && !isFlag(args[0]) && args[1] == "status" {
+	if len(args) == 2 && !isFlag(args[0]) && !containsByte(args[0], '/') && args[1] == "status" {
 		return "", ""
 	}
 	if len(args) >= 2 {

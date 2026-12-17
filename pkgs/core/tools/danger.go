@@ -10,11 +10,13 @@ const (
 	reasonNotAllowed = "it is not on the list of allowed read-only commands"
 	reasonOption     = "this use of the command can change the host"
 	reasonScript     = "this sed or awk script can write files or run commands"
+	reasonUnclear    = "this part of the awk script can be read in more than one way, so it cannot be checked"
 	reasonRedirect   = "output may only go to /dev/null, stdout or stderr"
 	reasonSubst      = "running a command inside another command is not allowed"
 	reasonVariable   = "shell variables are not allowed"
 	reasonSyntax     = "this shell syntax is not allowed"
 	reasonName       = "a command must be a plain name or in a standard system folder"
+	reasonBrace      = "{ } must be quoted, because some shells expand them into other words"
 	reasonAssign     = "only locale and time zone settings may come before a command"
 )
 
@@ -197,7 +199,7 @@ func readRedirect(s string, i int, op string) (int, string) {
 }
 
 // readWord reads one word at i the way the shell does, removing quotes.
-// It refuses command substitution, variables and comments.
+// It refuses command substitution, variables, comments and unquoted braces.
 func readWord(s string, i int) (w word, next int, match, reason string) {
 	var b pkgman.Strings_Builder
 	n := len(s)
@@ -266,6 +268,8 @@ func readWord(s string, i int) (w word, next int, match, reason string) {
 			}
 			b.WriteByte(c)
 			i++
+		case '{', '}':
+			return w, i, string(c), reasonBrace
 		case '*', '?', '[':
 			w.glob = true
 			b.WriteByte(c)
