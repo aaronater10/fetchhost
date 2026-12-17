@@ -8,6 +8,7 @@ import (
 type Conf struct {
 	General   ConfGeneral                       `json:"general"`
 	User      ConfUser                          `json:"user"`
+	Argman    ConfArgman                        `json:"argman"`
 	Jobman    ConfJobman                        `json:"jobman"`
 	Conman    ConfConman                        `json:"conman"`
 	Errman    ConfErrman                        `json:"errman"`
@@ -54,9 +55,12 @@ type ConfUser struct {
 	ConfirmSensitive     bool `json:"confirm_sensitive"`
 }
 
+type ConfArgman struct {
+	MaxTargets int `json:"max_targets"` // most hosts allowed in one run
+}
+
 type ConfJobman struct {
 	MaxJobsAtTime int `json:"max_jobs_at_time"`
-	MaxTargets    int `json:"max_targets"` // most hosts allowed in one run
 }
 
 type ConfConman struct {

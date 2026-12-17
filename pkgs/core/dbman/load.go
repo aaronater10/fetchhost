@@ -88,6 +88,8 @@ type builder struct {
 	db    *DB
 	names map[string]string // every used name -> where it came from
 	paths map[string]string // command name -> its JSON path, for later messages
+
+	errMatch []string // the managed DB's default error matches
 }
 
 func build(o Options, f Files) (*DB, *models.AppError) {

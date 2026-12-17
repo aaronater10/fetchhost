@@ -74,6 +74,14 @@
         "title": "For \"{item}\" command",
         "msg": ["Bad or no argument passed to this command"]
     },
+    "argman.args_missing": {
+        "title": "For \"{item}\" command",
+        "msg": ["Bad or no argument passed for these commands"]
+    },
+    "argman.not_available": {
+        "title": "For \"{item}\" command",
+        "msg": ["Not available for {platform}"]
+    },
     "argman.mixed_help_args": {
         "title": "Bad help request",
         "msg": [

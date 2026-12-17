@@ -113,9 +113,14 @@ func (b *builder) loadCommands(data []byte, file string, custom bool) *models.Ap
 	if fe := decodeStrict(data, commandFileShape(custom), &f); fe != nil {
 		return b.fileProblem(file, custom, fe.appError(file))
 	}
-	base, err := inherited{}.apply(f.Defaults, "defaults", file)
+	// Custom commands start from the managed error matches, so a missing
+	// script still counts as failed. Other defaults are not shared.
+	base, err := inherited{errMatch: b.errMatch}.apply(f.Defaults, "defaults", file)
 	if err != nil {
 		return b.fileProblem(file, custom, err)
+	}
+	if !custom {
+		b.errMatch = base.errMatch
 	}
 	if custom {
 		b.db.versions.CustomCommands = h.ContentVersion
@@ -249,7 +254,7 @@ func (b *builder) loadCommand(name string, def *commandDef, in inherited, path, 
 		def = &commandDef{}
 	}
 	if def.ParentNote != "" {
-		if err := dangerCheck(echoCommand(def.ParentNote), name, file, custom); err != nil {
+		if err := dangerCheck(EchoCommand(def.ParentNote), name, file, custom); err != nil {
 			return nil, err
 		}
 	}
@@ -461,8 +466,8 @@ func dangerCheck(cmd, name, file string, custom bool) *models.AppError {
 		With("name", name).With("file", file).With("match", match).With("reason", reason)
 }
 
-// echoCommand is the command a parent_note becomes when it runs.
-func echoCommand(note string) string {
+// EchoCommand is the command a parent_note becomes when it runs.
+func EchoCommand(note string) string {
 	return "echo '" + pkgman.Strings_ReplaceAll(note, "'", `'\''`) + "'"
 }
 

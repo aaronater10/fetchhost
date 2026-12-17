@@ -91,9 +91,9 @@ type ParsedAction struct {
 
 // RunItem is one OS command to run.
 type RunItem struct {
-	UserCmd    string // as typed
+	UserCmd    string // as typed, without the format tag
 	RootCmd    string // owning command
-	RootOSCmd  string // OS command id
+	RootOSCmd  string // OS command id, empty for a note
 	Command    string // final command text
 	Header     string
 	Type       ResponseType
@@ -101,8 +101,8 @@ type RunItem struct {
 	Aggregate  bool // from a parent or alias
 	ErrMatch   []string
 	TimeoutSec int
-	ParentNote string
-	Custom     bool // the command text came from a custom DB file
+	ParentNote string // shown instead of real output, when set
+	Custom     bool   // the command text came from a custom DB file
 }
 
 // Plan is the ordered commands to run on each target.
