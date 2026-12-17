@@ -49,11 +49,15 @@
         ]
     },
     "argman.cannot_use_internal": {
-        "title": "Cannot use \"{item}\" here",
+        "title": "For \"{item}\" command",
         "msg": [
-            "Internal commands and section names must be run on their own, ",
-            "not inside a list of commands"
+            "Cannot use internal command this way. ",
+            "Use command \"help\" for more information"
         ]
+    },
+    "argman.arg_missing": {
+        "title": "For \"{item}\" command",
+        "msg": ["Bad or no argument passed to this command"]
     },
     "argman.mixed_help_args": {
         "title": "Bad help request",
