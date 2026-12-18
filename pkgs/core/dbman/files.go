@@ -46,16 +46,21 @@ type commandDef struct {
 }
 
 type aliasFile struct {
-	Version string               `json:"alias_db_version"`
-	Schema  int                  `json:"db_schema"`
-	MinApp  string               `json:"min_app_version"`
-	Aliases map[string]*aliasDef `json:"alias_cmds"`
+	Version string                    `json:"alias_db_version"`
+	Schema  int                       `json:"db_schema"`
+	MinApp  string                    `json:"min_app_version"`
+	Groups  map[string]*aliasGroupDef `json:"alias_cmds"`
+}
+
+// aliasGroupDef is a help heading for aliases, laid out like a section.
+type aliasGroupDef struct {
+	Help    string               `json:"help"`
+	Aliases map[string]*aliasDef `json:"commands"`
 }
 
 type aliasDef struct {
 	Help       string   `json:"help"`
 	Run        []string `json:"run"`
-	Group      string   `json:"group"`
 	Hidden     bool     `json:"hidden"`
 	Deprecated string   `json:"deprecated"`
 	Usage      string   `json:"usage"`
@@ -104,7 +109,9 @@ func commandFileShape(custom bool) *shape {
 
 var aliasFileShape = &shape{keys: map[string]*shape{
 	"alias_db_version": nil, "db_schema": nil, "min_app_version": nil,
-	"alias_cmds": {each: fields("help", "run", "group", "hidden", "deprecated", "usage")},
+	"alias_cmds": {each: &shape{keys: map[string]*shape{
+		"help": nil, "commands": {each: fields("help", "run", "hidden", "deprecated", "usage")},
+	}}},
 }}
 
 func osFileShape(platform string, custom bool) *shape {

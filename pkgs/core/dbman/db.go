@@ -70,13 +70,15 @@ type OSCmd struct {
 	Custom     bool // the text came from a custom DB file
 }
 
-// Section is a help section and its commands.
+// Section is a help section and its commands. An alias group is a Section
+// too, with AliasGroup set and alias names in Commands.
 type Section struct {
-	Name     string
-	Help     string
-	Parent   string   // parent command name, or ""
-	Commands []string // A to Z
-	Custom   bool
+	Name       string
+	Help       string
+	Parent     string   // parent command name, or ""
+	Commands   []string // A to Z
+	Custom     bool
+	AliasGroup bool
 }
 
 // Entry is the result of Resolve.

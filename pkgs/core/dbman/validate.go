@@ -301,7 +301,8 @@ func (b *builder) loadCommand(name string, def *commandDef, in inherited, path, 
 	}, nil
 }
 
-// loadAliases reads the alias file. Aliases are managed only.
+// loadAliases reads the alias file. Aliases are managed only, grouped under
+// help headings the same way commands are grouped in sections.
 func (b *builder) loadAliases(data []byte, file string) *models.AppError {
 	h, err := b.header(data, file)
 	if err != nil {
@@ -312,37 +313,59 @@ func (b *builder) loadAliases(data []byte, file string) *models.AppError {
 		return fe.appError(file)
 	}
 	b.db.versions.Alias = h.ContentVersion
-	for _, name := range sorted(f.Aliases) {
-		def := f.Aliases[name]
-		path := join("alias_cmds", name)
-		if def == nil {
-			def = &aliasDef{}
+	for _, group := range sorted(f.Groups) {
+		if err := b.loadAliasGroup(group, f.Groups[group], file); err != nil {
+			return err
 		}
-		if err := b.checkName(name, path, file); err != nil {
+	}
+	return nil
+}
+
+func (b *builder) loadAliasGroup(group string, def *aliasGroupDef, file string) *models.AppError {
+	path := join("alias_cmds", group)
+	if def == nil {
+		def = &aliasGroupDef{}
+	}
+	switch {
+	case !isSectionName(group):
+		return invalid(file, path, "a group name must start with an uppercase letter, then letters, digits or -")
+	case b.db.sections[group] != nil:
+		return invalid(file, path, "a group may not share its name with a section")
+	case def.Help == "":
+		return invalid(file, join(path, "help"), "help is required")
+	case len(def.Aliases) == 0:
+		return invalid(file, join(path, "commands"), "a group needs at least one alias")
+	}
+	sec := &Section{Name: group, Help: def.Help, AliasGroup: true}
+	for _, name := range sorted(def.Aliases) {
+		a := def.Aliases[name]
+		apath := join(join(path, "commands"), name)
+		if a == nil {
+			a = &aliasDef{}
+		}
+		if err := b.checkName(name, apath, file); err != nil {
 			return err
 		}
 		switch {
-		case def.Help == "":
-			return invalid(file, join(path, "help"), "help is required")
-		case len(def.Run) == 0:
-			return invalid(file, join(path, "run"), "run needs at least one command")
-		case !isSectionName(def.Group):
-			return invalid(file, join(path, "group"), "a group must start with an uppercase letter, then letters, digits or -")
-		case b.db.sections[def.Group] != nil:
-			return invalid(file, join(path, "group"), "a group may not share its name with a section")
+		case a.Help == "":
+			return invalid(file, join(apath, "help"), "help is required")
+		case len(a.Run) == 0:
+			return invalid(file, join(apath, "run"), "run needs at least one command")
 		}
-		for i, r := range def.Run {
+		for i, r := range a.Run {
 			if b.db.commands[r] == nil {
-				return invalid(file, join(path, "run")+"["+pkgman.Strconv_Itoa(i)+"]",
-					"\""+r+"\" is not a command (aliases may not run other aliases)")
+				return invalid(file, join(apath, "run")+"["+pkgman.Strconv_Itoa(i)+"]",
+					"\""+r+"\" is not a DB command (aliases may not run internal commands or other aliases)")
 			}
 		}
 		if err := b.claim(name, "alias in "+file); err != nil {
 			return err
 		}
-		b.db.aliases[name] = &Alias{Name: name, Help: def.Help, Usage: def.Usage, Group: def.Group,
-			Run: append([]string(nil), def.Run...), Hidden: def.Hidden, Deprecated: def.Deprecated}
+		b.db.aliases[name] = &Alias{Name: name, Help: a.Help, Usage: a.Usage, Group: group,
+			Run: append([]string(nil), a.Run...), Hidden: a.Hidden, Deprecated: a.Deprecated}
+		sec.Commands = append(sec.Commands, name)
 	}
+	b.db.sections[group] = sec
 	return nil
 }
 
