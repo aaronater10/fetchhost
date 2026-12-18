@@ -1,0 +1,27 @@
+{{define "usage" -}}
+Example usage:
+
+  General:        fh <command> <host>
+  Multi-Command:  fh <command>,<command>,<command> <host>
+  Multi-Host:     fh <command> <host>,<host>,<host>
+  User / Port:    fh <command> <user>@<host>:<port>
+  Format:         fh <json-command> <host>
+  Multi-Format:   fh <json=command>,<command>,<command> <host>
+  Internal:       fh <command>
+
+Type "fh help" for more info, or "fh help all" for all commands & sections
+{{- end}}
+
+{{define "notice" -}}
+Commands from your custom DB files (custom_fetchhost.fhdb, custom_os_linux.fhdb)
+are yours. fetchhost does not review, test or take responsibility for them. They
+run on remote hosts with your account's access. Custom commands may also run
+scripts placed in /usr/local/libexec/fetchhost on a host. fetchhost cannot see
+or check what those scripts do, so only put files you trust there. The built-in
+safety checks are a convenience, not a guarantee.
+{{- end}}
+
+{{define "version" -}}
+fetchhost: {{.App}}
+DB: {{if .DB}}{{.DB}}{{else}}not loaded{{end}}
+{{- end}}

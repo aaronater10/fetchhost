@@ -42,6 +42,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"text/tabwriter"
+	"text/template"
 	"time"
 	"unicode"
 )
@@ -285,6 +287,25 @@ type (
 type (
 	Sync_Mutex = sync.Mutex
 	Sync_Once  = sync.Once
+)
+
+// text/tabwriter
+var (
+	Text_tabwriter_NewWriter = tabwriter.NewWriter
+)
+
+type (
+	Text_tabwriter_Writer = tabwriter.Writer
+)
+
+// text/template
+var (
+	Text_template_Must = template.Must
+	Text_template_New  = template.New
+)
+
+type (
+	Text_template_Template = template.Template
 )
 
 // time

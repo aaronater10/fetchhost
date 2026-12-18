@@ -1,0 +1,65 @@
+// Package menuman builds help and other text shown to the user. It only
+// returns strings; main does the printing.
+package menuman
+
+import (
+	_ "embed"
+
+	pkgman "fetchhost/pkgs"
+)
+
+//go:embed assets/text.tmpl
+var textTemplates string
+
+var templates = pkgman.Text_template_Must(pkgman.Text_template_New("text").Parse(textTemplates))
+
+// render fills one named template.
+func render(name string, data any) string {
+	var b pkgman.Strings_Builder
+	if err := templates.ExecuteTemplate(&b, name, data); err != nil {
+		// The templates are built in, so this only fails on a coding mistake.
+		panic("menuman: template " + name + ": " + err.Error())
+	}
+	return b.String()
+}
+
+// UsageBlock is shown on argument errors and at the top of help.
+func UsageBlock() string {
+	return render("usage", nil)
+}
+
+// NoticeCustomDB is the custom commands notice shown under help.
+func NoticeCustomDB() string {
+	return render("notice", nil)
+}
+
+// VersionText shows the app and DB versions. An empty db means it was not loaded.
+func VersionText(app, db string) string {
+	return render("version", struct{ App, DB string }{app, db})
+}
+
+// General joins a title and message parts, as in "Bad args: ...".
+func General(title string, parts ...string) string {
+	var b pkgman.Strings_Builder
+	b.WriteString(title)
+	for _, p := range parts {
+		b.WriteString(p)
+	}
+	return b.String()
+}
+
+// Columns lines up name and help in two columns. The first column is as wide
+// as the longest name plus two spaces. Each line starts with indent.
+func Columns(indent string, rows [][2]string) string {
+	var b pkgman.Strings_Builder
+	w := pkgman.Text_tabwriter_NewWriter(&b, 0, 0, 2, ' ', 0)
+	for _, r := range rows {
+		if r[1] == "" {
+			w.Write([]byte(indent + r[0] + "\n"))
+			continue
+		}
+		w.Write([]byte(indent + r[0] + "\t" + r[1] + "\n"))
+	}
+	w.Flush()
+	return pkgman.Strings_TrimRight(b.String(), "\n")
+}
