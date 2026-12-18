@@ -3,6 +3,7 @@ package argman
 import (
 	"fetchhost/pkgs/core/dbman"
 	"fetchhost/pkgs/core/models"
+	"fetchhost/pkgs/core/tools"
 )
 
 // ResolvedItem is a typed command and the DB entry it means.
@@ -44,7 +45,7 @@ func Resolve(db *dbman.DB, action models.ParsedAction) ([]ResolvedItem, *models.
 func Lookup(db *dbman.DB, name string) dbman.Entry {
 	entry := db.Resolve(name)
 	if entry.Kind == dbman.NotFound && name != "" && isUpper(name[0]) {
-		if titled := db.Resolve(titleCase(name)); titled.Kind != dbman.NotFound {
+		if titled := db.Resolve(tools.TitleCase(name)); titled.Kind != dbman.NotFound {
 			return titled
 		}
 	}

@@ -91,20 +91,6 @@ func NormalizeAction(action string) string {
 	return pkgman.Strings_ToLower(action)
 }
 
-// titleCase makes the first letter of each word uppercase and the rest lowercase.
-func titleCase(s string) string {
-	b := []byte(pkgman.Strings_ToLower(s))
-	start := true
-	for i, c := range b {
-		isLetter := c >= 'a' && c <= 'z'
-		if isLetter && start {
-			b[i] = c - 'a' + 'A'
-		}
-		start = !isLetter
-	}
-	return string(b)
-}
-
 func isUpper(c byte) bool {
 	return c >= 'A' && c <= 'Z'
 }

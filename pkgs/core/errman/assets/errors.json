@@ -85,8 +85,8 @@
     "argman.mixed_help_args": {
         "title": "Bad help request",
         "msg": [
-            "Help cannot be mixed with other commands. ",
-            "Use \"help\" alone, or \"help <section or command>\""
+            "Sections and commands cannot be mixed in one help request. ",
+            "Use \"fh help <Section>\" or \"fh help <command>\""
         ]
     },
 

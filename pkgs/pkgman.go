@@ -250,6 +250,7 @@ type (
 
 // sort
 var (
+	Sort_Slice   = sort.Slice
 	Sort_Strings = sort.Strings
 )
 
