@@ -2,6 +2,7 @@ package argman
 
 import (
 	pkgman "fetchhost/pkgs"
+	"fetchhost/pkgs/core/menuman"
 	"fetchhost/pkgs/core/models"
 )
 
@@ -59,8 +60,9 @@ func Collect(args []string, stdin *pkgman.OS_File) (RawArgs, *models.AppError) {
 	return raw, nil
 }
 
+// usageError carries the usage block, which main prints to stderr.
 func usageError() *models.AppError {
-	return models.NewAppError("argman.usage", nil)
+	return models.NewAppError("argman.usage", nil).With("usage", menuman.UsageBlock())
 }
 
 // isPiped reports whether stdin is a pipe or file. A terminal and /dev/null are not.

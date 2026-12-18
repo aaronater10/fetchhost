@@ -5,8 +5,8 @@
     },
 
     "argman.usage": {
-        "title": "Bad args",
-        "msg": ["Use \"fh <command> <host>\". Type \"fh help\" for more info"]
+        "title": "",
+        "msg": ["{usage}"]
     },
     "argman.stdin_read": {
         "title": "Bad STDIN",

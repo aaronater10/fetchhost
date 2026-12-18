@@ -67,7 +67,10 @@ func Inline(title string, parts ...string) string {
 // Text returns "Title: Msg (cause)".
 func Text(e *models.AppError) string {
 	Resolve(e)
-	s := e.Title + ": " + e.Msg
+	s := e.Msg
+	if e.Title != "" {
+		s = e.Title + ": " + e.Msg
+	}
 	if e.Cause != nil {
 		s += " (" + e.Cause.Error() + ")"
 	}
