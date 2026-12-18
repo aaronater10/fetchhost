@@ -25,3 +25,30 @@ safety checks are a convenience, not a guarantee.
 fetchhost: {{.App}}
 DB: {{if .DB}}{{.DB}}{{else}}not loaded{{end}}
 {{- end}}
+
+{{define "title" -}}
+fetchhost: {{.Names}} command{{if .Plural}}s{{end}}
+{{- end}}
+
+{{define "help_top" -}}
+{{template "usage"}}
+
+Section help:  fh help <Section>
+Command help:  fh help <command>
+
+{{.Heading}}
+{{- end}}
+
+{{define "section" -}}
+{{.Name}}:
+{{.Body}}
+{{- end}}
+
+{{define "formats_note"}}  "=" sets the format for every command:  json=<command>,<command>  or  <command>,<command>=json
+  "-" sets the format for one command:    json-<command>,<command>
+{{- end}}
+
+{{define "db_missing" -}}
+Only internal commands are shown. The DB could not be loaded:
+  {{.}}
+{{- end}}
