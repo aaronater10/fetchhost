@@ -42,6 +42,24 @@ func DangerCheckCustom(cmd string) error {
 	return dangerError(checkLine(cmd, true))
 }
 
+// CheckRunItem checks a planned command's final text with the check that fits
+// where it came from.
+func CheckRunItem(r models.RunItem) *models.AppError {
+	check := DangerCheck
+	if r.Custom {
+		check = DangerCheckCustom
+	}
+	err := check(r.Command)
+	if err == nil {
+		return nil
+	}
+	var app *models.AppError
+	if pkgman.Errors_As(err, &app) {
+		return app
+	}
+	return models.NewAppError("errman.internal", err)
+}
+
 func dangerError(match, reason string) error {
 	if match == "" {
 		return nil

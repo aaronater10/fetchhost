@@ -32,7 +32,7 @@ func BuildPlan(db *dbman.DB, actionRaw string, items []ResolvedItem) (models.Pla
 			}
 			for _, r := range runs {
 				r.Group = group
-				if err := checkDanger(r); err != nil {
+				if err := tools.CheckRunItem(r); err != nil {
 					return models.Plan{}, err
 				}
 				plan.NeedsElevation = plan.NeedsElevation || r.Elevate
@@ -117,21 +117,4 @@ func runItems(db *dbman.DB, item ResolvedItem, p planned) ([]models.RunItem, *mo
 		runs = append(runs, r)
 	}
 	return runs, nil
-}
-
-// checkDanger checks the final command text again, after the load check.
-func checkDanger(r models.RunItem) *models.AppError {
-	check := tools.DangerCheck
-	if r.Custom {
-		check = tools.DangerCheckCustom
-	}
-	err := check(r.Command)
-	if err == nil {
-		return nil
-	}
-	var app *models.AppError
-	if pkgman.Errors_As(err, &app) {
-		return app
-	}
-	return models.NewAppError("errman.internal", err)
 }
