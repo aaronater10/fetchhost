@@ -6,16 +6,16 @@ import (
 
 // Conf is the app configuration (conf/fetchhost.conf, built into the binary).
 type Conf struct {
-	General   ConfGeneral                       `json:"general"`
-	User      ConfUser                          `json:"user"`
-	Argman    ConfArgman                        `json:"argman"`
-	Jobman    ConfJobman                        `json:"jobman"`
-	Conman    ConfConman                        `json:"conman"`
-	Errman    ConfErrman                        `json:"errman"`
-	Security  ConfSecurity                      `json:"security"`
-	Output    ConfOutput                        `json:"output"`
-	Skeletons ConfSkeletons                     `json:"skeletons"`
-	Tests     map[string]pkgman.JSON_RawMessage `json:"tests"` // test target name -> fake output
+	General   ConfGeneral         `json:"general"`
+	User      ConfUser            `json:"user"`
+	Argman    ConfArgman          `json:"argman"`
+	Jobman    ConfJobman          `json:"jobman"`
+	Conman    ConfConman          `json:"conman"`
+	Errman    ConfErrman          `json:"errman"`
+	Security  ConfSecurity        `json:"security"`
+	Output    ConfOutput          `json:"output"`
+	Skeletons ConfSkeletons       `json:"skeletons"`
+	Tests     map[string]ConfTest `json:"tests"` // test host name -> what it answers
 }
 
 type ConfGeneral struct {
@@ -78,6 +78,19 @@ const (
 	HostKeyAcceptNew = "accept-new"
 	HostKeyStrict    = "strict"
 	HostKeyAcceptAll = "accept-all"
+)
+
+// ConfTest is a fake host, for trying the app without a real one.
+type ConfTest struct {
+	Output   string `json:"output"`    // what every command prints
+	Fail     string `json:"fail"`      // "", "timeout" or "unreachable"
+	DelaySec int    `json:"delay_sec"` // how long each command takes
+}
+
+// Ways a fake host can fail.
+const (
+	TestFailTimeout     = "timeout"
+	TestFailUnreachable = "unreachable"
 )
 
 type ConfErrman struct {

@@ -106,6 +106,17 @@ func checkConf(c *models.Conf) string {
 			return "conman.exec_shell has an empty part"
 		}
 	}
+
+	for name, t := range c.Tests {
+		switch t.Fail {
+		case "", models.TestFailTimeout, models.TestFailUnreachable:
+		default:
+			return "tests." + name + ".fail must be timeout or unreachable"
+		}
+		if t.DelaySec < 0 {
+			return "tests." + name + ".delay_sec must be 0 or more"
+		}
+	}
 	return ""
 }
 
