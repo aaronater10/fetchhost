@@ -199,6 +199,7 @@ const (
 	StatusHostKeyFailed
 	StatusTimeout
 	StatusCancelled
+	StatusRefused // a command did not pass the danger check
 )
 
 var hostStatusNames = [...]string{
@@ -208,6 +209,7 @@ var hostStatusNames = [...]string{
 	StatusHostKeyFailed: "host_key_failed",
 	StatusTimeout:       "timeout",
 	StatusCancelled:     "cancelled",
+	StatusRefused:       "refused",
 }
 
 func (s HostStatus) String() string {
@@ -223,7 +225,8 @@ type ItemResult struct {
 	Output     string
 	ExitCode   int // 0 or 1
 	Failed     bool
-	FailReason string // matched text, "no output" or "timeout"
+	FailReason string    // matched text, no output, or "timeout"
+	Err        *AppError // set for a timeout, with the message to show
 }
 
 // HostResult is the result of a plan on one host.

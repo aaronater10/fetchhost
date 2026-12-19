@@ -79,6 +79,8 @@ type (
 var (
 	Context_Background  = context.Background
 	Context_WithTimeout = context.WithTimeout
+
+	Context_DeadlineExceeded = context.DeadlineExceeded
 )
 
 type (
@@ -311,6 +313,7 @@ type (
 
 // time
 var (
+	Time_After = time.After
 	Time_Now   = time.Now
 	Time_Sleep = time.Sleep
 )
