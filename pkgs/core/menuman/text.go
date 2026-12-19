@@ -33,6 +33,11 @@ func NoticeCustomDB() string {
 	return render("notice", nil)
 }
 
+// ConfirmSensitive is the question asked before a run that shows sensitive data.
+func ConfirmSensitive() string {
+	return render("confirm_sensitive", nil)
+}
+
 // VersionText shows the app and DB versions. An empty db means it was not loaded.
 func VersionText(app, db string) string {
 	return render("version", struct{ App, DB string }{app, db})

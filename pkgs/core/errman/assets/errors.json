@@ -163,6 +163,10 @@
         "title": "Invalid database",
         "msg": ["The database \"{file}\" has an invalid field at {field}"]
     },
+    "tools.no_terminal": {
+        "title": "No terminal",
+        "msg": ["fetchhost needs to ask you something, but there is no terminal to ask on"]
+    },
     "tools.danger_command": {
         "title": "Unsafe command",
         "msg": ["The command contains \"{match}\": {reason}"]

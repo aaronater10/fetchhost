@@ -21,6 +21,11 @@ or check what those scripts do, so only put files you trust there. The built-in
 safety checks are a convenience, not a guarantee.
 {{- end}}
 
+{{define "confirm_sensitive" -}}
+This run can show sensitive data. Please use it carefully and only as intended.
+Are you sure you want to proceed? (y/n)
+{{- end}}
+
 {{define "version" -}}
 fetchhost: {{.App}}
 DB: {{if .DB}}{{.DB}}{{else}}not loaded{{end}}

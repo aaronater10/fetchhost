@@ -221,6 +221,7 @@ const (
 	OS_O_CREATE = os.O_CREATE
 	OS_O_EXCL   = os.O_EXCL
 	OS_O_TRUNC  = os.O_TRUNC
+	OS_O_RDWR   = os.O_RDWR
 	OS_O_WRONLY = os.O_WRONLY
 )
 
@@ -383,5 +384,7 @@ var (
 
 // golang.org/x/term
 var (
+	Term_GetState     = term.GetState
 	Term_ReadPassword = term.ReadPassword
+	Term_Restore      = term.Restore
 )

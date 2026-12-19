@@ -9,11 +9,11 @@ type Runner interface {
 	Run(ctx pkgman.Context_Context, target Target, creds Credentials, plan Plan) HostResult
 }
 
-// Prompter asks questions on the terminal.
+// Prompter asks questions on the terminal. Cancelling ctx ends the wait.
 type Prompter interface {
-	AskLine(prompt string) (string, error)
-	AskYesNo(prompt string) (bool, error)
-	AskSecret(prompt string) (Secret, error)
+	AskLine(ctx pkgman.Context_Context, prompt string) (string, error)
+	AskYesNo(ctx pkgman.Context_Context, prompt string) (bool, error)
+	AskSecret(ctx pkgman.Context_Context, prompt string) (Secret, error)
 }
 
 // Clock gives the current time.
