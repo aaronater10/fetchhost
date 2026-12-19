@@ -16,8 +16,9 @@ type RawArgs struct {
 }
 
 // Collect reads the arguments after the program name, and the target from
-// stdin when it is piped and no target was typed. For an argman.usage error,
-// the caller prints the usage block.
+// stdin when it is piped and no target was typed. With a typed target, stdin is
+// left alone, so fh works in scripts and loops that use it for something else.
+// For an argman.usage error, the caller prints the usage block.
 func Collect(args []string, stdin *pkgman.OS_File) (RawArgs, *models.AppError) {
 	piped := isPiped(stdin)
 	if len(args) == 0 && piped {
@@ -33,12 +34,12 @@ func Collect(args []string, stdin *pkgman.OS_File) (RawArgs, *models.AppError) {
 	}
 
 	raw := RawArgs{Action: args[0]}
-	typed := len(args) == maxArgs
-	if typed {
+	if len(args) == maxArgs {
 		raw.TargetArg = args[1]
+		return raw, nil
 	}
-	// Commands that take no value never wait for stdin.
-	if c, ok := FindInternal(NormalizeAction(raw.Action)); ok && c.Args == ArgNone {
+	// Built-in commands have no targets, so they never wait for stdin.
+	if _, ok := FindInternal(NormalizeAction(raw.Action)); ok {
 		return raw, nil
 	}
 	if !piped {
@@ -49,14 +50,9 @@ func Collect(args []string, stdin *pkgman.OS_File) (RawArgs, *models.AppError) {
 	if err != nil {
 		return RawArgs{}, models.NewAppError("argman.stdin_read", err)
 	}
-	fromStdin := parseStdin(data)
-	if fromStdin == "" {
-		return raw, nil
+	if hosts := parseStdin(data); hosts != "" {
+		raw.TargetArg, raw.FromStdin = hosts, true
 	}
-	if typed {
-		return RawArgs{}, usageError()
-	}
-	raw.TargetArg, raw.FromStdin = fromStdin, true
 	return raw, nil
 }
 
