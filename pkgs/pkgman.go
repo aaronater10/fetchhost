@@ -38,6 +38,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
@@ -250,6 +251,11 @@ type (
 	Runtime_Frame = runtime.Frame
 )
 
+// runtime/debug
+var (
+	Runtime_debug_Stack = debug.Stack
+)
+
 // sort
 var (
 	Sort_Slice   = sort.Slice
@@ -288,8 +294,9 @@ type (
 
 // sync
 type (
-	Sync_Mutex = sync.Mutex
-	Sync_Once  = sync.Once
+	Sync_WaitGroup = sync.WaitGroup
+	Sync_Mutex     = sync.Mutex
+	Sync_Once      = sync.Once
 )
 
 // text/tabwriter
