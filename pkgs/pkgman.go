@@ -110,6 +110,7 @@ var (
 	JSON_Marshal       = json.Marshal
 	JSON_MarshalIndent = json.MarshalIndent
 	JSON_NewDecoder    = json.NewDecoder
+	JSON_NewEncoder    = json.NewEncoder
 	JSON_Unmarshal     = json.Unmarshal
 )
 
@@ -278,14 +279,17 @@ var (
 	Strings_IndexByte     = strings.IndexByte
 	Strings_Join          = strings.Join
 	Strings_LastIndexByte = strings.LastIndexByte
+	Strings_Repeat        = strings.Repeat
 	Strings_ReplaceAll    = strings.ReplaceAll
 	Strings_Split         = strings.Split
 	Strings_ToLower       = strings.ToLower
 	Strings_ToUpper       = strings.ToUpper
+	Strings_ToValidUTF8   = strings.ToValidUTF8
 	Strings_Trim          = strings.Trim
 	Strings_TrimPrefix    = strings.TrimPrefix
 	Strings_TrimRight     = strings.TrimRight
 	Strings_TrimSpace     = strings.TrimSpace
+	Strings_TrimSuffix    = strings.TrimSuffix
 )
 
 type (
@@ -345,6 +349,7 @@ var (
 // go.yaml.in/yaml/v3
 var (
 	YAML_NewDecoder = yaml.NewDecoder
+	YAML_NewEncoder = yaml.NewEncoder
 )
 
 const (
