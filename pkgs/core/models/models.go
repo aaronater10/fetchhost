@@ -1,6 +1,10 @@
 // Package models holds the shared types and small helpers. No I/O.
 package models
 
+import (
+	"fetchhost/pkgs"
+)
+
 // Exit codes.
 const (
 	ExitOK          = 0
@@ -70,7 +74,23 @@ type Target struct {
 	Account string // empty = default account
 	Host    string
 	Port    int    // 0 = default port
-	Raw     string // as typed
+	Raw     string // as typed, so "web=3" for each of its hosts
+}
+
+// Label names this one host in output and messages, such as alice@web1:2200.
+// The account and port show only when they were typed.
+func (t Target) Label() string {
+	s := t.Host
+	if pkgman.Strings_IndexByte(s, ':') >= 0 {
+		s = "[" + s + "]" // IPv6
+	}
+	if t.Account != "" {
+		s = t.Account + "@" + s
+	}
+	if t.Port != 0 {
+		s += ":" + pkgman.Strconv_Itoa(t.Port)
+	}
+	return s
 }
 
 // ActionItem is one typed command.
@@ -89,8 +109,10 @@ type ParsedAction struct {
 ////////////////////////////////////////////////////////////////////
 // Run plan
 
-// RunItem is one OS command to run.
+// RunItem is one OS command to run. Items with the same Group come from one
+// use of a command, sit next to each other, and are shown as one output.
 type RunItem struct {
+	Group      int
 	UserCmd    string // as typed, without the format tag
 	RootCmd    string // owning command
 	RootOSCmd  string // OS command id, empty for a note

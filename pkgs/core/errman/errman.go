@@ -50,11 +50,7 @@ func HostError(target models.Target, isMulti bool, err error) {
 	ae := asAppError(err)
 	line := Text(ae)
 	if isMulti {
-		host := target.Raw
-		if host == "" {
-			host = target.Host
-		}
-		line = "[" + host + "] " + line
+		line = "[" + target.Label() + "] " + line
 	}
 	std.logAt(pkgman.Log_slog_LevelError, moduleOf(ae.ID), line, 1)
 }

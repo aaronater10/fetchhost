@@ -23,6 +23,7 @@ func RequireTarget(raw RawArgs, action models.ParsedAction) *models.AppError {
 // Every item runs on every target. Nothing the user typed goes into a command.
 func BuildPlan(db *dbman.DB, actionRaw string, items []ResolvedItem) (models.Plan, *models.AppError) {
 	plan := models.Plan{ActionRaw: actionRaw}
+	group := 0
 	for _, item := range items {
 		for _, p := range expand(db, item.Entry) {
 			runs, err := runItems(db, item, p)
@@ -30,6 +31,7 @@ func BuildPlan(db *dbman.DB, actionRaw string, items []ResolvedItem) (models.Pla
 				return models.Plan{}, err
 			}
 			for _, r := range runs {
+				r.Group = group
 				if err := checkDanger(r); err != nil {
 					return models.Plan{}, err
 				}
@@ -37,6 +39,7 @@ func BuildPlan(db *dbman.DB, actionRaw string, items []ResolvedItem) (models.Pla
 				plan.Sensitive = plan.Sensitive || (p.cmd.Sensitive && r.ParentNote == "")
 				plan.Items = append(plan.Items, r)
 			}
+			group++
 		}
 	}
 	return plan, nil
