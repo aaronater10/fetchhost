@@ -17,6 +17,8 @@ const (
 	reasonSyntax     = "this shell syntax is not allowed"
 	reasonName       = "a command must be a plain name or in a standard system folder"
 	reasonBrace      = "{ } must be quoted, because some shells expand them into other words"
+	reasonLineJoin   = "a backslash at the end of a line is not allowed, because it can hide a command"
+	reasonBothOut    = "shells read &> in different ways; use >/dev/null 2>&1"
 	reasonAssign     = "only locale and time zone settings may come before a command"
 )
 
@@ -88,8 +90,6 @@ func splitLine(s string) (segs [][]word, match, reason string) {
 		switch {
 		case c == ' ' || c == '\t':
 			i++
-		case c == '\\' && i+1 < n && s[i+1] == '\n':
-			i += 2
 		case c == ';' || c == '\n':
 			if !end(";") {
 				return nil, string(c), reasonSyntax
@@ -103,10 +103,9 @@ func splitLine(s string) (segs [][]word, match, reason string) {
 				}
 				i += 2
 			case i+1 < n && s[i+1] == '>':
-				var m string
-				if i, m = readRedirect(s, i+1, "&>"); m != "" {
-					return nil, m, reasonRedirect
-				}
+				// bash reads &> as a redirect. Other shells end the command at
+				// the & and run what follows as a new one.
+				return nil, "&>", reasonBothOut
 			default:
 				return nil, "&", reasonSyntax
 			}
@@ -129,7 +128,7 @@ func splitLine(s string) (segs [][]word, match, reason string) {
 			return nil, string(c), reasonSyntax
 		case c == '>':
 			var m string
-			if i, m = readRedirect(s, i, ">"); m != "" {
+			if i, m = readRedirect(s, i); m != "" {
 				return nil, m, reasonRedirect
 			}
 		case c == '<':
@@ -175,10 +174,10 @@ func splitLine(s string) (segs [][]word, match, reason string) {
 
 // readRedirect reads an output redirect starting at the ">" at i.
 // It returns the operator when the target is not allowed.
-func readRedirect(s string, i int, op string) (int, string) {
-	n := len(s)
+func readRedirect(s string, i int) (int, string) {
+	op, n := ">", len(s)
 	i++
-	if op == ">" && i < n && (s[i] == '>' || s[i] == '|') {
+	if i < n && (s[i] == '>' || s[i] == '|') {
 		op += string(s[i])
 		i++
 	}
@@ -211,9 +210,10 @@ func readWord(s string, i int) (w word, next int, match, reason string) {
 			if i+1 >= n {
 				return w, i, "\\", reasonSyntax
 			}
-			if s[i+1] != '\n' {
-				b.WriteByte(s[i+1])
+			if s[i+1] == '\n' {
+				return w, i, "\\", reasonLineJoin
 			}
+			b.WriteByte(s[i+1])
 			w.quoted = true
 			i += 2
 		case '\'':
@@ -233,9 +233,10 @@ func readWord(s string, i int) (w word, next int, match, reason string) {
 				switch s[i] {
 				case '\\':
 					if i+1 < n && pkgman.Strings_IndexByte("$`\"\\\n", s[i+1]) >= 0 {
-						if s[i+1] != '\n' {
-							b.WriteByte(s[i+1])
+						if s[i+1] == '\n' {
+							return w, i, "\\", reasonLineJoin
 						}
+						b.WriteByte(s[i+1])
 						i += 2
 						continue
 					}

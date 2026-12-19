@@ -34,11 +34,13 @@ var allowed = map[string]check{
 	"uname": nil, "arch": nil, "nproc": nil, "getconf": nil, "uptime": nil,
 	"cal": nil, "locale": nil, "printenv": nil, "free": nil, "vmstat": nil,
 	"iostat": nil, "mpstat": nil, "lscpu": nil, "lsblk": nil,
-	"findmnt": nil, "lspci": nil, "lsusb": nil, "lsmem": nil, "lsmod": nil,
+	"findmnt": nil, "lsusb": nil, "lsmem": nil, "lsmod": nil,
 	"modinfo": nil, "lsns": nil, "lsipc": nil, "lslocks": nil,
 	"getenforce": nil, "sestatus": nil, "aa-status": nil, "apparmor_status": nil,
 	"lvs": lvmCheck, "vgs": lvmCheck, "pvs": lvmCheck,
 	"lvdisplay": lvmCheck, "vgdisplay": lvmCheck, "pvdisplay": lvmCheck,
+	// lspci -q and -Q save a cache file, and -O can choose where.
+	"lspci":     denyFlags("qQOAH"),
 	"blkid":     denyFlags("cgw", "--cache-file", "--garbage-collect"),
 	"dmidecode": denyPrefixes("--dump-"),
 	"lshw":      denyWords("-dump"),
@@ -59,7 +61,7 @@ var allowed = map[string]check{
 	"smartctl": all(onlyFlags("aiHAxcljdqgnVP", "--all", "--info", "--health",
 		"--attributes", "--xall", "--capabilities", "--log", "--device", "--json",
 		"--quietmode", "--scan", "--scan-open", "--get", "--nocheck", "--version", "--presets"),
-		denyText("scterc,", "scttempint,")),
+		denyText("scterc,", "scttempint,", ",reset")),
 	"mdadm": all(onlyFlags("DEQVsbvYt", "--detail", "--examine", "--query", "--version",
 		"--scan", "--brief", "--verbose", "--detail-platform", "--export", "--test"),
 		needFlag("DEQV", "--detail", "--examine", "--query", "--version", "--detail-platform")),
@@ -149,7 +151,7 @@ var allowed = map[string]check{
 
 	// Packages
 	"rpm": all(firstFlag("qVK", "--query", "--verify", "--version", "--checksig", "--querytags"),
-		denyModes("iUFeE"), denyText("%("),
+		denyModes("iUFeE"), denyText("%(", "%{lua:"),
 		onlyFlags("qVKafgplisdcRPvLA", "--query", "--verify", "--version", "--checksig",
 			"--querytags", "--all", "--file", "--group", "--package", "--whatprovides",
 			"--whatrequires", "--whatconflicts", "--whatobsoletes", "--whatrecommends",

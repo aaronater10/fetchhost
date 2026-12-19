@@ -235,7 +235,9 @@ func skipBlanks(s string, i int) int {
 }
 
 // awkCheck allows awk programs that only read and print. Program files,
-// extensions, system(), getline, pipes and print redirects are refused.
+// extensions, system(), getline, pipes and print redirects are refused. Some
+// awks skip long options they do not know and run the next argument as the
+// program, so use -F, -v and -e instead of their long forms.
 func awkCheck(args []string) (string, string) {
 	var progs []string
 	plain := []string{}
@@ -245,18 +247,15 @@ func awkCheck(args []string) (string, string) {
 		case a == "--":
 			plain = append(plain, args[i+1:]...)
 			i = len(args)
-		case a == "-F" || a == "-v" || a == "--field-separator" || a == "--assign":
+		case a == "-F" || a == "-v":
 			i++
-		case pkgman.Strings_HasPrefix(a, "-F") || pkgman.Strings_HasPrefix(a, "-v") ||
-			pkgman.Strings_HasPrefix(a, "--field-separator=") || pkgman.Strings_HasPrefix(a, "--assign="):
-		case a == "-e" || a == "--source":
+		case pkgman.Strings_HasPrefix(a, "-F") || pkgman.Strings_HasPrefix(a, "-v"):
+		case a == "-e":
 			if i+1 >= len(args) {
 				return a, ""
 			}
 			progs = append(progs, args[i+1])
 			i++
-		case pkgman.Strings_HasPrefix(a, "--source="):
-			progs = append(progs, a[len("--source="):])
 		case a == "--posix" || a == "--traditional" || a == "--re-interval" ||
 			a == "--sandbox" || a == "-S" || a == "--characters-as-bytes" || a == "-b" ||
 			a == "--use-lc-numeric" || a == "-N":
