@@ -163,6 +163,14 @@
         "title": "Invalid database",
         "msg": ["The database \"{file}\" has an invalid field at {field}"]
     },
+    "argman.not_ready": {
+        "title": "Not available yet",
+        "msg": ["The command \"{item}\" is not built yet"]
+    },
+    "conman.not_ready": {
+        "title": "SSH not available yet",
+        "msg": ["This version cannot connect to real hosts yet. Try a test host such as test_normal"]
+    },
     "tools.no_terminal": {
         "title": "No terminal",
         "msg": ["fetchhost needs to ask you something, but there is no terminal to ask on"]

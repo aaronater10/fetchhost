@@ -22,7 +22,7 @@ func (f FakeRunner) Has(host string) bool {
 func (f FakeRunner) Run(ctx pkgman.Context_Context, target models.Target, _ models.Credentials, plan models.Plan) models.HostResult {
 	test, ok := f.Tests[target.Host]
 	if !ok || test.Fail == models.TestFailUnreachable {
-		return hostFailed(target, models.StatusConnectFailed, models.NewAppError("conman.host_unreachable", nil))
+		return HostFailed(target, models.StatusConnectFailed, models.NewAppError("conman.host_unreachable", nil))
 	}
 	return runPlan(ctx, target, plan, f.CommandTimeoutSec, func(ctx pkgman.Context_Context, item models.RunItem) (string, error) {
 		select {

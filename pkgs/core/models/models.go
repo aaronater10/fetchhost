@@ -200,6 +200,7 @@ const (
 	StatusTimeout
 	StatusCancelled
 	StatusRefused // a command did not pass the danger check
+	StatusCrashed // a bug in fetchhost
 )
 
 var hostStatusNames = [...]string{
@@ -210,6 +211,7 @@ var hostStatusNames = [...]string{
 	StatusTimeout:       "timeout",
 	StatusCancelled:     "cancelled",
 	StatusRefused:       "refused",
+	StatusCrashed:       "crashed",
 }
 
 func (s HostStatus) String() string {

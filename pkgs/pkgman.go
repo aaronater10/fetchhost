@@ -36,6 +36,7 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
@@ -43,6 +44,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"text/tabwriter"
 	"text/template"
 	"time"
@@ -229,6 +231,11 @@ type (
 	OS_File = os.File
 )
 
+// os/signal
+var (
+	OS_signal_NotifyContext = signal.NotifyContext
+)
+
 // path/filepath
 var (
 	Path_filepath_Abs          = filepath.Abs
@@ -302,6 +309,12 @@ type (
 	Sync_WaitGroup = sync.WaitGroup
 	Sync_Mutex     = sync.Mutex
 	Sync_Once      = sync.Once
+)
+
+// syscall
+const (
+	Syscall_SIGINT  = syscall.SIGINT
+	Syscall_SIGTERM = syscall.SIGTERM
 )
 
 // text/tabwriter

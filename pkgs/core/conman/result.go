@@ -19,11 +19,11 @@ func runPlan(ctx pkgman.Context_Context, target models.Target, plan models.Plan,
 	items := make([]models.ItemResult, 0, len(plan.Items))
 	for i, item := range plan.Items {
 		if ctx.Err() != nil {
-			return hostFailed(target, models.StatusCancelled, nil)
+			return HostFailed(target, models.StatusCancelled, nil)
 		}
 		// Last check before the text reaches a host.
 		if err := tools.CheckRunItem(item); err != nil {
-			return hostFailed(target, models.StatusRefused, err)
+			return HostFailed(target, models.StatusRefused, err)
 		}
 
 		limit := item.TimeoutSec
@@ -36,7 +36,7 @@ func runPlan(ctx pkgman.Context_Context, target models.Target, plan models.Plan,
 
 		switch {
 		case ctx.Err() != nil:
-			return hostFailed(target, models.StatusCancelled, nil)
+			return HostFailed(target, models.StatusCancelled, nil)
 		case pkgman.Errors_Is(err, pkgman.Context_DeadlineExceeded):
 			items = append(items, timedOut(i, item, limit))
 		case err != nil:
@@ -79,8 +79,8 @@ func hostRan(target models.Target, plan models.Plan, items []models.ItemResult) 
 	return h
 }
 
-// hostFailed is the result of a host that could not run. It has no items.
-func hostFailed(target models.Target, status models.HostStatus, err *models.AppError) models.HostResult {
+// HostFailed is the result of a host that could not run. It has no items.
+func HostFailed(target models.Target, status models.HostStatus, err *models.AppError) models.HostResult {
 	return models.HostResult{Target: target, Status: status, Err: err,
 		Stream: models.StreamStderr, ExitCode: models.ExitError}
 }
