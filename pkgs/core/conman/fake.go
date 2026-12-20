@@ -11,8 +11,8 @@ const maxTestNumber = 100
 // FakeRunner answers for the test hosts in the conf without connecting
 // anywhere. Every command on a test host gets that host's output.
 type FakeRunner struct {
-	Tests             map[string]models.ConfTest
-	CommandTimeoutSec int // used when a command has no limit of its own
+	Tests map[string]models.ConfTest
+	Conf  models.ConfConman
 }
 
 // Has reports whether host is a test host.
@@ -42,7 +42,7 @@ func (f FakeRunner) Run(ctx pkgman.Context_Context, target models.Target, _ mode
 	if !ok || test.Fail == models.TestFailUnreachable {
 		return HostFailed(target, models.StatusConnectFailed, models.NewAppError("conman.host_unreachable", nil))
 	}
-	return runPlan(ctx, target, plan, f.CommandTimeoutSec, func(ctx pkgman.Context_Context, item models.RunItem) (string, error) {
+	return runPlan(ctx, target, plan, f.Conf, func(ctx pkgman.Context_Context, item models.RunItem) (string, error) {
 		select {
 		case <-ctx.Done():
 			return "", ctx.Err()
