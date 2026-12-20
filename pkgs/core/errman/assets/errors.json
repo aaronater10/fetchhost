@@ -212,6 +212,22 @@
         "title": "No terminal",
         "msg": ["fetchhost needs to ask you something, but there is no terminal to ask on"]
     },
+    "tools.file_write": {
+        "title": "Could not save file",
+        "msg": ["Could not save \"{path}\". The old file, if any, was left as it was"]
+    },
+    "tools.file_read": {
+        "title": "Could not read file",
+        "msg": ["Could not read \"{path}\""]
+    },
+    "tools.folder_bad": {
+        "title": "Folder problem",
+        "msg": ["Could not create or secure the folder \"{path}\""]
+    },
+    "tools.link_bad": {
+        "title": "Link problem",
+        "msg": ["Could not point the link \"{path}\" at its new target. The old link was left as it was"]
+    },
     "tools.danger_command": {
         "title": "Unsafe command",
         "msg": ["The command contains \"{match}\": {reason}"]
@@ -247,11 +263,54 @@
         "msg": ["Please provide valid absolute path to your private ssh key file"]
     },
     "userman.secret_undecryptable": {
-        "title": "Bad password",
+        "title": "Stored secret cannot be decrypted",
         "msg": [
-            "Password corrupted or could not be decrypted. ",
-            "Please update user password with command \"fh user-update {account}\""
+            "The stored login for \"{account}\" cannot be read: its key file or the secret was changed or damaged. ",
+            "Run \"fh user-reset {account}\" to make a new key and enter the login again"
         ]
+    },
+    "userman.conf_invalid": {
+        "title": "Invalid user settings",
+        "msg": ["The file \"{file}\" could not be read as settings"]
+    },
+    "userman.setting_bad": {
+        "title": "Invalid user setting",
+        "msg": ["The setting \"{setting}\" in \"{file}\" {reason}. Edit the file to fix it"]
+    },
+    "userman.max_jobs_too_high": {
+        "title": "Invalid user setting",
+        "msg": [
+            "The setting \"max_jobs_at_time\" in \"{file}\" must be 0 to {limit}. ",
+            "Many logins at once can look like an attack and get the account or server blocked. ",
+            "Work with your security team first, so they approve the fetchhost account and the server it runs from"
+        ]
+    },
+    "userman.account_bad": {
+        "title": "Invalid account",
+        "msg": ["The account \"{account}\" in \"{file}\" {reason}. Edit the file or run \"fh user-update {account}\""]
+    },
+    "userman.account_name_bad": {
+        "title": "Invalid account name",
+        "msg": [
+            "The account name {account} is not allowed. ",
+            "Use 1 to 32 letters, digits, dots, dashes or underscores, not starting with a dot or dash"
+        ]
+    },
+    "userman.key_missing": {
+        "title": "Account key missing",
+        "msg": ["The key file for \"{account}\" is missing. Run \"fh user-reset {account}\" to make a new key and enter the login again"]
+    },
+    "userman.key_damaged": {
+        "title": "Account key damaged",
+        "msg": ["The key file for \"{account}\" is damaged. Run \"fh user-reset {account}\" to make a new key and enter the login again"]
+    },
+    "userman.key_remove": {
+        "title": "Could not remove key",
+        "msg": ["Could not remove the key file for \"{account}\""]
+    },
+    "userman.key_exists": {
+        "title": "Account key exists",
+        "msg": ["A key file for \"{account}\" already exists and was not replaced"]
     },
     "userman.account_exists": {
         "title": "Account exists",

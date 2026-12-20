@@ -25,9 +25,11 @@ import (
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/rand"
 	"crypto/sha256"
 	"embed"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -92,11 +94,18 @@ type (
 	Context_Context = context.Context
 )
 
-// crypto/aes, crypto/cipher, crypto/sha256
+// crypto/aes, crypto/cipher, crypto/rand, crypto/sha256
 var (
 	Crypto_aes_NewCipher                = aes.NewCipher
 	Crypto_cipher_NewGCMWithRandomNonce = cipher.NewGCMWithRandomNonce
+	Crypto_rand_Read                    = rand.Read
+	Crypto_rand_Text                    = rand.Text
+	Crypto_sha256_New                   = sha256.New
 	Crypto_sha256_Sum256                = sha256.Sum256
+)
+
+type (
+	Crypto_cipher_AEAD = cipher.AEAD
 )
 
 // embed
@@ -107,6 +116,11 @@ type (
 // encoding/base64
 var (
 	Encoding_base64_StdEncoding = base64.StdEncoding
+)
+
+// encoding/hex
+var (
+	Encoding_hex_EncodeToString = hex.EncodeToString
 )
 
 // encoding/json
@@ -144,6 +158,7 @@ var (
 
 // io
 var (
+	IO_Copy    = io.Copy
 	IO_EOF     = io.EOF
 	IO_ReadAll = io.ReadAll
 )
@@ -207,21 +222,25 @@ type (
 var (
 	OS_Args        = os.Args
 	OS_Chmod       = os.Chmod
+	OS_CreateTemp  = os.CreateTemp
 	OS_Executable  = os.Executable
 	OS_Exit        = os.Exit
 	OS_Getenv      = os.Getenv
+	OS_Open        = os.Open
 	OS_Lstat       = os.Lstat
 	OS_Mkdir       = os.Mkdir
 	OS_MkdirAll    = os.MkdirAll
 	OS_OpenFile    = os.OpenFile
 	OS_ReadDir     = os.ReadDir
 	OS_ReadFile    = os.ReadFile
+	OS_Readlink    = os.Readlink
 	OS_Remove      = os.Remove
 	OS_Rename      = os.Rename
 	OS_Stat        = os.Stat
 	OS_Stderr      = os.Stderr
 	OS_Stdin       = os.Stdin
 	OS_Stdout      = os.Stdout
+	OS_Symlink     = os.Symlink
 	OS_UserHomeDir = os.UserHomeDir
 	OS_WriteFile   = os.WriteFile
 )
@@ -283,12 +302,14 @@ var (
 var (
 	Strconv_Atoi      = strconv.Atoi
 	Strconv_Itoa      = strconv.Itoa
+	Strconv_Quote     = strconv.Quote
 	Strconv_ParseUint = strconv.ParseUint
 )
 
 // strings
 var (
 	Strings_Contains      = strings.Contains
+	Strings_Count         = strings.Count
 	Strings_Fields        = strings.Fields
 	Strings_HasPrefix     = strings.HasPrefix
 	Strings_HasSuffix     = strings.HasSuffix
@@ -302,6 +323,7 @@ var (
 	Strings_ToUpper       = strings.ToUpper
 	Strings_ToValidUTF8   = strings.ToValidUTF8
 	Strings_Trim          = strings.Trim
+	Strings_TrimLeft      = strings.TrimLeft
 	Strings_TrimPrefix    = strings.TrimPrefix
 	Strings_TrimRight     = strings.TrimRight
 	Strings_TrimSpace     = strings.TrimSpace

@@ -53,6 +53,7 @@ type ConfUser struct {
 	TerminalTitle        bool `json:"terminal_title"`
 	PasswordVerification bool `json:"password_verification"`
 	ConfirmSensitive     bool `json:"confirm_sensitive"`
+	StoreKeyPassphrase   bool `json:"store_key_passphrase"`
 }
 
 type ConfArgman struct {
@@ -61,6 +62,7 @@ type ConfArgman struct {
 
 type ConfJobman struct {
 	MaxJobsAtTime int `json:"max_jobs_at_time"`
+	MaxJobsLimit  int `json:"max_jobs_limit"` // most a user may set in user.conf
 }
 
 type ConfConman struct {
