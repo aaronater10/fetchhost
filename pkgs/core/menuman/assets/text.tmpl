@@ -49,8 +49,11 @@ Command help:  fh help <command>
 {{.Body}}
 {{- end}}
 
-{{define "formats_note"}}  "=" sets the format for every command:  json=<command>,<command>  or  <command>,<command>=json
-  "-" sets the format for one command:    json-<command>,<command>
+{{define "formats"}}  Output formats:
+{{.}}
+
+    "=" sets the format for every command:  json=<command>,<command>  or  <command>,<command>=json
+    "-" sets the format for one command:    json-<command>,<command>
 {{- end}}
 
 {{define "db_missing" -}}

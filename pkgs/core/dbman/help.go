@@ -21,6 +21,7 @@ type HelpSection struct {
 	Custom     bool
 	AliasGroup bool
 	Entries    []HelpEntry // parent first, then A to Z; hidden ones left out
+	Note       string      // text shown below the entries, or ""
 }
 
 // HelpTree returns every section and alias group, A to Z by name.

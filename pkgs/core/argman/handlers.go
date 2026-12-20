@@ -36,7 +36,7 @@ func runHelp(in HandlerInput) (string, *models.AppError) {
 		help.DBError = errman.Text(in.DBError)
 	}
 	for _, c := range internalCmds {
-		help.Internal = append(help.Internal, menuman.InternalEntry{Name: c.Name, Group: c.Group, Help: c.Help})
+		help.Internal = append(help.Internal, menuman.InternalEntry{Name: c.Name, Help: c.Help, IsFormat: c.DocOnly})
 	}
 	return menuman.Help(help)
 }

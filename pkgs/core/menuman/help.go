@@ -9,7 +9,8 @@ import (
 
 // InternalEntry is an internal command as help shows it.
 type InternalEntry struct {
-	Name, Group, Help string
+	Name, Help string
+	IsFormat   bool // an output format, not a command
 }
 
 // HelpInput is what the help command needs.
@@ -18,14 +19,6 @@ type HelpInput struct {
 	DBError  string    // why the DB could not be loaded
 	Internal []InternalEntry
 	Arg      string // what was typed after "help"
-}
-
-// Help text for the groups of internal commands.
-var internalGroups = map[string]string{
-	"Internal": "Internal fetchhost commands",
-	"User":     "Manage accounts",
-	"Database": "Show and change the DB version",
-	"Formats":  "Output formats for commands",
 }
 
 const indent = "  "
@@ -75,23 +68,33 @@ func Help(in HelpInput) (string, *models.AppError) {
 }
 
 // allSections joins the DB sections and alias groups with the internal
-// groups, A to Z by name.
+// section, A to Z by name.
 func allSections(in HelpInput) []dbman.HelpSection {
 	var out []dbman.HelpSection
 	if in.DB != nil {
 		out = in.DB.HelpTree()
 	}
-	byGroup := map[string][]dbman.HelpEntry{}
-	for _, c := range in.Internal {
-		byGroup[c.Group] = append(byGroup[c.Group], dbman.HelpEntry{Name: c.Name, Help: c.Help, Kind: dbman.Internal})
-	}
-	for group, help := range internalGroups {
-		entries := byGroup[group]
-		pkgman.Sort_Slice(entries, func(i, j int) bool { return entries[i].Name < entries[j].Name })
-		out = append(out, dbman.HelpSection{Name: group, Help: help, Entries: entries})
-	}
+	out = append(out, internalSection(in.Internal))
 	pkgman.Sort_Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
+}
+
+// internalSection holds every command built into the app, with the output
+// formats listed below them.
+func internalSection(internal []InternalEntry) dbman.HelpSection {
+	sec := dbman.HelpSection{Name: "Internal", Help: "Internal fetchhost commands"}
+	var formats [][2]string
+	for _, c := range internal {
+		if c.IsFormat {
+			formats = append(formats, [2]string{c.Name, c.Help})
+			continue
+		}
+		sec.Entries = append(sec.Entries, dbman.HelpEntry{Name: c.Name, Help: c.Help, Kind: dbman.Internal})
+	}
+	pkgman.Sort_Slice(sec.Entries, func(i, j int) bool { return sec.Entries[i].Name < sec.Entries[j].Name })
+	pkgman.Sort_Slice(formats, func(i, j int) bool { return formats[i][0] < formats[j][0] })
+	sec.Note = render("formats", Columns(indent+indent, formats))
+	return sec
 }
 
 // listView is "help": the usage block and one line per section.
@@ -125,8 +128,8 @@ func sectionBlocks(secs []dbman.HelpSection) string {
 			rows = append(rows, [2]string{e.Name, entryHelp(e)})
 		}
 		body := Columns(indent, rows)
-		if s.Name == "Formats" {
-			body += "\n\n" + render("formats_note", nil)
+		if s.Note != "" {
+			body += "\n\n" + s.Note
 		}
 		blocks = append(blocks, render("section", struct{ Name, Body string }{s.Name, body}))
 	}

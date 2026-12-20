@@ -15,18 +15,9 @@ const (
 	ArgRequired
 )
 
-// Help groups for internal commands.
-const (
-	GroupInternal = "Internal"
-	GroupUser     = "User"
-	GroupDatabase = "Database"
-	GroupFormats  = "Formats"
-)
-
 // InternalCmd is a command built into the app.
 type InternalCmd struct {
 	Name    string
-	Group   string
 	Help    string
 	Args    ArgRule
 	DocOnly bool // only explained in help, never run
@@ -34,37 +25,37 @@ type InternalCmd struct {
 }
 
 var internalCmds = []InternalCmd{
-	{Name: "help", Group: GroupInternal, Args: ArgOptional, NeedsDB: true,
+	{Name: "help", Args: ArgOptional, NeedsDB: true,
 		Help: "Show help for sections, commands, or \"all\""},
-	{Name: "version", Group: GroupInternal, Help: "Show the app and database versions"},
-	{Name: "update", Group: GroupInternal, Help: "Update the app to the newest release"},
-	{Name: "version-list", Group: GroupInternal, Help: "List installed and available app versions"},
-	{Name: "version-latest", Group: GroupInternal, Help: "Switch to the newest app version"},
-	{Name: "version-rollback", Group: GroupInternal, Help: "Switch to the previous app version"},
-	{Name: "version-switch", Group: GroupInternal, Args: ArgRequired, Help: "Switch to a given app version"},
-	{Name: "init", Group: GroupInternal, Help: "Run the first-time setup"},
+	{Name: "version", Help: "Show the app and database versions"},
+	{Name: "update", Help: "Update the app to the newest release"},
+	{Name: "version-list", Help: "List installed and available app versions"},
+	{Name: "version-latest", Help: "Switch to the newest app version"},
+	{Name: "version-rollback", Help: "Switch to the previous app version"},
+	{Name: "version-switch", Args: ArgRequired, Help: "Switch to a given app version"},
+	{Name: "init", Help: "Run the first-time setup"},
 
-	{Name: "user-add", Group: GroupUser, Args: ArgRequired, Help: "Add an account"},
-	{Name: "user-update", Group: GroupUser, Args: ArgOptional,
+	{Name: "user-add", Args: ArgRequired, Help: "Add an account"},
+	{Name: "user-update", Args: ArgOptional,
 		Help: "Update an account (the default account if no name is given)"},
-	{Name: "user-reset", Group: GroupUser, Args: ArgOptional,
+	{Name: "user-reset", Args: ArgOptional,
 		Help: "Reset an account's key and secrets (the default account if no name is given)"},
-	{Name: "user-remove", Group: GroupUser, Args: ArgRequired, Help: "Remove an account"},
-	{Name: "user-list", Group: GroupUser, Help: "List accounts"},
-	{Name: "user-default", Group: GroupUser, Args: ArgRequired, Help: "Set the default account"},
+	{Name: "user-remove", Args: ArgRequired, Help: "Remove an account"},
+	{Name: "user-list", Help: "List accounts"},
+	{Name: "user-default", Args: ArgRequired, Help: "Set the default account"},
 
-	{Name: "db-version", Group: GroupDatabase, Help: "Show the database version"},
-	{Name: "db-update", Group: GroupDatabase, Help: "Update the database to the newest version"},
-	{Name: "db-rollback", Group: GroupDatabase, Help: "Move the database back one version"},
-	{Name: "db-status", Group: GroupDatabase, Help: "Show the state of the database"},
-	{Name: "db-list", Group: GroupDatabase, Help: "List database releases"},
-	{Name: "db-switch", Group: GroupDatabase, Args: ArgRequired,
+	{Name: "db-version", Help: "Show the database version"},
+	{Name: "db-update", Help: "Update the database to the newest version"},
+	{Name: "db-rollback", Help: "Move the database back one version"},
+	{Name: "db-status", Help: "Show the state of the database"},
+	{Name: "db-list", Help: "List database releases"},
+	{Name: "db-switch", Args: ArgRequired,
 		Help: "Switch the database to a release tag or commit"},
 
-	{Name: "raw", Group: GroupFormats, DocOnly: true, Help: "Output text only, without headers (raw=<command>)"},
-	{Name: "json", Group: GroupFormats, DocOnly: true, Help: "Output as JSON (json=<command>)"},
-	{Name: "yaml", Group: GroupFormats, DocOnly: true, Help: "Output as YAML (yaml=<command>)"},
-	{Name: "csv", Group: GroupFormats, DocOnly: true, Help: "Output as CSV (csv=<command>)"},
+	{Name: "raw", DocOnly: true, Help: "Output text only, without headers (raw=<command>)"},
+	{Name: "json", DocOnly: true, Help: "Output as JSON (json=<command>)"},
+	{Name: "yaml", DocOnly: true, Help: "Output as YAML (yaml=<command>)"},
+	{Name: "csv", DocOnly: true, Help: "Output as CSV (csv=<command>)"},
 }
 
 // reservedOnly are names kept for later. They are not commands yet.
