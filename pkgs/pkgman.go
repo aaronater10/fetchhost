@@ -80,7 +80,9 @@ type (
 
 // context
 var (
+	Context_AfterFunc   = context.AfterFunc
 	Context_Background  = context.Background
+	Context_WithCancel  = context.WithCancel
 	Context_WithTimeout = context.WithTimeout
 
 	Context_DeadlineExceeded = context.DeadlineExceeded
@@ -193,6 +195,12 @@ type (
 var (
 	Net_JoinHostPort = net.JoinHostPort
 	Net_ParseIP      = net.ParseIP
+)
+
+type (
+	Net_Addr     = net.Addr
+	Net_Dialer   = net.Dialer
+	Net_DNSError = net.DNSError
 )
 
 // os
@@ -313,6 +321,10 @@ type (
 
 // syscall
 const (
+	Syscall_ECONNREFUSED = syscall.ECONNREFUSED
+	Syscall_EMFILE       = syscall.EMFILE
+	Syscall_ENFILE       = syscall.ENFILE
+
 	Syscall_SIGINT  = syscall.SIGINT
 	Syscall_SIGTERM = syscall.SIGTERM
 )
@@ -380,12 +392,46 @@ type (
 
 // golang.org/x/crypto/ssh, golang.org/x/crypto/ssh/knownhosts
 var (
-	SSH_Dial           = ssh.Dial
-	SSH_knownhosts_New = knownhosts.New
+	SSH_Dial                          = ssh.Dial
+	SSH_InsecureIgnoreHostKey         = ssh.InsecureIgnoreHostKey
+	SSH_KeyboardInteractive           = ssh.KeyboardInteractive
+	SSH_NewCertSigner                 = ssh.NewCertSigner
+	SSH_NewClient                     = ssh.NewClient
+	SSH_NewClientConn                 = ssh.NewClientConn
+	SSH_ParseAuthorizedKey            = ssh.ParseAuthorizedKey
+	SSH_ParsePrivateKey               = ssh.ParsePrivateKey
+	SSH_ParsePrivateKeyWithPassphrase = ssh.ParsePrivateKeyWithPassphrase
+	SSH_PasswordCallback              = ssh.PasswordCallback
+	SSH_PublicKeys                    = ssh.PublicKeys
+	SSH_SupportedAlgorithms           = ssh.SupportedAlgorithms
+	SSH_knownhosts_Line               = knownhosts.Line
+	SSH_knownhosts_New                = knownhosts.New
+)
+
+const (
+	SSH_ECHO              = ssh.ECHO
+	SSH_OPOST             = ssh.OPOST
+	SSH_KeyAlgoRSA        = ssh.KeyAlgoRSA
+	SSH_KeyAlgoRSASHA256  = ssh.KeyAlgoRSASHA256
+	SSH_KeyAlgoRSASHA512  = ssh.KeyAlgoRSASHA512
+	SSH_CertAlgoRSASHA256 = ssh.CertAlgoRSASHA256v01
+	SSH_CertAlgoRSASHA512 = ssh.CertAlgoRSASHA512v01
 )
 
 type (
-	SSH_ClientConfig = ssh.ClientConfig
+	SSH_AuthMethod              = ssh.AuthMethod
+	SSH_Certificate             = ssh.Certificate
+	SSH_Client                  = ssh.Client
+	SSH_ClientConfig            = ssh.ClientConfig
+	SSH_ExitError               = ssh.ExitError
+	SSH_HostKeyCallback         = ssh.HostKeyCallback
+	SSH_PassphraseMissingError  = ssh.PassphraseMissingError
+	SSH_PublicKey               = ssh.PublicKey
+	SSH_Signature               = ssh.Signature
+	SSH_Signer                  = ssh.Signer
+	SSH_TerminalModes           = ssh.TerminalModes
+	SSH_knownhosts_KeyError     = knownhosts.KeyError
+	SSH_knownhosts_RevokedError = knownhosts.RevokedError
 )
 
 // golang.org/x/mod/semver

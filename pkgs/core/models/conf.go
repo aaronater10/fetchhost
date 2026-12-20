@@ -71,6 +71,7 @@ type ConfConman struct {
 	ExecShell         []string `json:"exec_shell"`
 	RequestPTY        bool     `json:"request_pty"`
 	DefaultPort       int      `json:"default_port"`
+	MaxOutputMB       int      `json:"max_output_mb"` // most output kept per command
 }
 
 // Host key policies.

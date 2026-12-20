@@ -100,6 +100,27 @@
             "Invalid user settings"
         ]
     },
+    "conman.conn_refused": {
+        "title": "Connection refused",
+        "msg": [
+            "\"{host}\" is up, but nothing accepts SSH connections on that port. ",
+            "Check the port, and that the SSH service is running on the host"
+        ]
+    },
+    "conman.conn_timeout": {
+        "title": "Connection timed out",
+        "msg": [
+            "\"{host}\" did not answer within {limit} seconds. ",
+            "Common causes: the host is down, a firewall blocks it, or the network is slow"
+        ]
+    },
+    "conman.too_many_files": {
+        "title": "Too many open files",
+        "msg": [
+            "This machine does not allow fetchhost to open more connections at the same time. ",
+            "Raise the limit for open files (\"ulimit -n\"), or run on fewer hosts at a time"
+        ]
+    },
     "conman.user_access": {
         "title": "User access issue",
         "msg": [
@@ -136,6 +157,26 @@
             "Check with the host's owner before removing the old key"
         ]
     },
+    "conman.host_key_revoked": {
+        "title": "Host key revoked",
+        "msg": ["The SSH host key of \"{host}\" is marked as revoked in {known_hosts}. Check with the host's owner"]
+    },
+    "conman.known_hosts_bad": {
+        "title": "Cannot use known_hosts",
+        "msg": ["The file {known_hosts} could not be read or updated, so host keys cannot be checked"]
+    },
+    "conman.sudo_denied": {
+        "title": "Sudo not allowed",
+        "msg": [
+            "Command \"{command}\" needs elevated access (sudo), and the account could not use it on this host. ",
+            "Common causes: the account has no sudo rights there, sudo asks for a password that was not given, ",
+            "or sudo is not installed"
+        ]
+    },
+    "conman.output_cut": {
+        "title": "Output cut",
+        "msg": ["The output is over the limit of {limit} MB. The rest is not shown"]
+    },
     "conman.host_key_unknown": {
         "title": "Unknown host key",
         "msg": [
@@ -166,10 +207,6 @@
     "argman.not_ready": {
         "title": "Not available yet",
         "msg": ["The command \"{item}\" is not built yet"]
-    },
-    "conman.not_ready": {
-        "title": "SSH not available yet",
-        "msg": ["This version cannot connect to real hosts yet. Try a test host such as test_normal"]
     },
     "tools.no_terminal": {
         "title": "No terminal",

@@ -79,6 +79,7 @@ func checkConf(c *models.Conf) string {
 		{"jobman.max_jobs_at_time", c.Jobman.MaxJobsAtTime, 1},
 		{"conman.connect_timeout_sec", c.Conman.ConnectTimeoutSec, 1},
 		{"conman.command_timeout_sec", c.Conman.CommandTimeoutSec, 1},
+		{"conman.max_output_mb", c.Conman.MaxOutputMB, 1},
 		{"errman.log_rotation_max_mb", c.Errman.LogRotationMaxMB, 1},
 		{"errman.log_retention", c.Errman.LogRetention, 0},
 	}

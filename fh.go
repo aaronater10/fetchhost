@@ -121,7 +121,19 @@ func runOnHosts(env *boot.Env, raw argman.RawArgs, action models.ParsedAction) i
 	}
 
 	isMulti := len(targets) > 1
-	results := runJobs(ctx, env.Conf, plan, targets, isMulti)
+	creds, err := stubCredentials(ctx, env.Conf, plan, targets)
+	if ctx.Err() != nil {
+		return interrupted()
+	}
+	if err != nil {
+		return errman.Report(err)
+	}
+	if env.Conf.Conman.HostKeyPolicy == models.HostKeyAcceptAll {
+		errman.Warn("Host keys are not checked in this run (host key policy \"accept-all\")")
+	}
+	results := runJobs(ctx, env.Conf, plan, targets, creds, isMulti)
+	creds.Password.Wipe()
+	creds.Passphrase.Wipe()
 	if ctx.Err() != nil {
 		return interrupted()
 	}
@@ -138,8 +150,9 @@ func runOnHosts(env *boot.Env, raw argman.RawArgs, action models.ParsedAction) i
 
 // runJobs runs the plan on every target, some at a time. A host that could
 // not run is reported as soon as it fails.
-func runJobs(ctx pkgman.Context_Context, conf models.Conf, plan models.Plan, targets []models.Target, isMulti bool) []models.HostResult {
-	fake := conman.FakeRunner{Tests: conf.Tests, CommandTimeoutSec: conf.Conman.CommandTimeoutSec}
+func runJobs(ctx pkgman.Context_Context, conf models.Conf, plan models.Plan, targets []models.Target, creds models.Credentials, isMulti bool) []models.HostResult {
+	fake := conman.FakeRunner{Tests: conf.Tests, Conf: conf.Conman}
+	real := conman.NewSSHRunner(conf.Conman)
 
 	report := func(r models.HostResult) models.HostResult {
 		if r.Err != nil {
@@ -150,9 +163,13 @@ func runJobs(ctx pkgman.Context_Context, conf models.Conf, plan models.Plan, tar
 	return jobman.Run(ctx, targets, conf.Jobman.MaxJobsAtTime, jobman.Job[models.Target, models.HostResult]{
 		Do: func(ctx pkgman.Context_Context, t models.Target) models.HostResult {
 			if fake.Has(t.Host) {
-				return report(fake.Run(ctx, t, stubCredentials(t), plan))
+				return report(fake.Run(ctx, t, creds, plan))
 			}
-			return report(conman.HostFailed(t, models.StatusConnectFailed, models.NewAppError("conman.not_ready", nil)))
+			c := creds
+			if t.Account != "" {
+				c.Account, c.SSHUsername = t.Account, t.Account
+			}
+			return report(real.Run(ctx, t, c, plan))
 		},
 		Skipped: func(t models.Target) models.HostResult {
 			return conman.HostFailed(t, models.StatusCancelled, nil)
@@ -161,11 +178,6 @@ func runJobs(ctx pkgman.Context_Context, conf models.Conf, plan models.Plan, tar
 			return report(conman.HostFailed(t, models.StatusCrashed, models.NewAppError("errman.internal", nil)))
 		},
 	})
-}
-
-// stubCredentials stands in until accounts are built. It holds no secrets.
-func stubCredentials(t models.Target) models.Credentials {
-	return models.Credentials{Account: t.Account}
 }
 
 // loadDB reads the DB files. The user's own files stay off until the app can

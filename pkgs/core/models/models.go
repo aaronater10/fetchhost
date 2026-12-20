@@ -228,7 +228,7 @@ type ItemResult struct {
 	ExitCode   int // 0 or 1
 	Failed     bool
 	FailReason string    // matched text, no output, or "timeout"
-	Err        *AppError // set for a timeout, with the message to show
+	Err        *AppError // set when the failure has its own message
 }
 
 // HostResult is the result of a plan on one host.
