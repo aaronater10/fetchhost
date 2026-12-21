@@ -57,7 +57,8 @@ type ConfUser struct {
 }
 
 type ConfArgman struct {
-	MaxTargets int `json:"max_targets"` // most hosts allowed in one run
+	MaxTargets      int `json:"max_targets"`       // most hosts allowed in one run
+	MaxTargetsLimit int `json:"max_targets_limit"` // most a user may set in user.conf
 }
 
 type ConfJobman struct {
@@ -74,6 +75,10 @@ type ConfConman struct {
 	RequestPTY        bool     `json:"request_pty"`
 	DefaultPort       int      `json:"default_port"`
 	MaxOutputMB       int      `json:"max_output_mb"` // most output kept per command
+
+	// Most a user may set in user.conf.
+	MaxOutputLimitMB       int `json:"max_output_limit_mb"`
+	CommandTimeoutLimitSec int `json:"command_timeout_limit_sec"`
 }
 
 // Host key policies.
@@ -103,7 +108,6 @@ type ConfErrman struct {
 }
 
 type ConfSecurity struct {
-	KeyLength           int       `json:"key_length"`
 	Modes               ConfModes `json:"modes"`
 	PasswordVerifyHours int       `json:"password_verify_hours"`
 	VerifyHosts         []string  `json:"verify_hosts"`

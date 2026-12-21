@@ -168,3 +168,40 @@ func readError(path string, cause error) error {
 func linkError(path string, cause error) error {
 	return models.NewAppError("tools.link_bad", cause).With("path", path)
 }
+
+// IsTempName reports whether name has the form WriteFileAtomic and
+// ReplaceSymlink use for temporary files: .<name>.tmp-<suffix>.
+func IsTempName(name string) bool {
+	i := pkgman.Strings_Index(name, ".tmp-")
+	return len(name) > 0 && name[0] == '.' && i > 1 && i+len(".tmp-") < len(name)
+}
+
+// RemoveOldTemps deletes temporary files left in dir (not below it) by a
+// write that was killed, once they are older than age. Folders are never
+// removed. It returns the names it removed.
+func RemoveOldTemps(dir string, age pkgman.Time_Duration) ([]string, error) {
+	entries, err := pkgman.OS_ReadDir(dir)
+	if err != nil {
+		return nil, folderError(dir, err)
+	}
+	var removed []string
+	cutoff := pkgman.Time_Now().Add(-age)
+	for _, e := range entries {
+		if e.IsDir() || !IsTempName(e.Name()) {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil || !info.ModTime().Before(cutoff) {
+			continue
+		}
+		if !info.Mode().IsRegular() && info.Mode()&pkgman.IO_fs_ModeSymlink == 0 {
+			continue
+		}
+		path := pkgman.Path_filepath_Join(dir, e.Name())
+		if err := pkgman.OS_Remove(path); err != nil {
+			return removed, writeError(path, err)
+		}
+		removed = append(removed, e.Name())
+	}
+	return removed, nil
+}

@@ -65,12 +65,14 @@ func (st Store) settingList(s *Settings) []setting {
 		{"confirm_sensitive", "true = ask before running sensitive commands", &s.ConfirmSensitive},
 		{"store_key_passphrase", "true = store a key's passphrase encrypted; false = ask every run", &s.StoreKeyPassphrase},
 		{"host_key_policy", "accept-new, strict or accept-all (accept-all turns host verification off)", &s.HostKeyPolicy},
-		{"max_jobs_at_time", pkgman.Fmt_Sprintf("Hosts worked on at once; 0 = default (%d), at most %d. Many logins at once can look like an attack: talk to your security team first",
+		{"max_jobs_at_time", pkgman.Fmt_Sprintf("Hosts worked on at once; 0 = default (%d); at most %d. Many logins at once can look like an attack: talk to your security team first",
 			c.Jobman.MaxJobsAtTime, c.Jobman.MaxJobsLimit), &s.MaxJobsAtTime},
-		{"max_targets", pkgman.Fmt_Sprintf("Most hosts one run may expand to; 0 = default (%d)", c.Argman.MaxTargets), &s.MaxTargets},
-		{"max_output_mb", pkgman.Fmt_Sprintf("Most output one command may return before it is cut; 0 = default (%d). Higher values use more memory: worst case is the limit x commands x all hosts",
-			c.Conman.MaxOutputMB), &s.MaxOutputMB},
-		{"command_timeout_sec", pkgman.Fmt_Sprintf("Time limit per command in seconds; 0 = default (%d)", c.Conman.CommandTimeoutSec), &s.CommandTimeoutSec},
+		{"max_targets", pkgman.Fmt_Sprintf("Hosts one run may expand to; 0 = default (%d); at most %d",
+			c.Argman.MaxTargets, c.Argman.MaxTargetsLimit), &s.MaxTargets},
+		{"max_output_mb", pkgman.Fmt_Sprintf("Output one command may return before it is cut; 0 = default (%d); at most %d. More uses more memory: worst case is limit x commands x all hosts",
+			c.Conman.MaxOutputMB, c.Conman.MaxOutputLimitMB), &s.MaxOutputMB},
+		{"command_timeout_sec", pkgman.Fmt_Sprintf("Seconds per command; 0 = default (%d); at most %d",
+			c.Conman.CommandTimeoutSec, c.Conman.CommandTimeoutLimitSec), &s.CommandTimeoutSec},
 		{"exec_shell", `Shell used on the host, for example ["bash","-lc"]; empty = default`, &s.ExecShell},
 		{"custom_db_acknowledged", "true = you accepted the notice for your own custom commands", &s.CustomDBAcknowledged},
 		{"custom_db_dir", "Folder your custom DB files are read from; empty = default (~/.fetchhost/custom)", &s.CustomDBDir},
@@ -214,17 +216,17 @@ func (st Store) check(uc *UserConf) error {
 		}
 		return st.badSetting("max_jobs_at_time", "must be 0 to "+pkgman.Strconv_Itoa(limit))
 	}
-	notNegative := []struct {
-		key string
-		val int
+	limited := []struct {
+		key        string
+		val, limit int
 	}{
-		{"max_targets", s.MaxTargets},
-		{"max_output_mb", s.MaxOutputMB},
-		{"command_timeout_sec", s.CommandTimeoutSec},
+		{"max_targets", s.MaxTargets, st.Conf.Argman.MaxTargetsLimit},
+		{"max_output_mb", s.MaxOutputMB, st.Conf.Conman.MaxOutputLimitMB},
+		{"command_timeout_sec", s.CommandTimeoutSec, st.Conf.Conman.CommandTimeoutLimitSec},
 	}
-	for _, n := range notNegative {
-		if n.val < 0 {
-			return st.badSetting(n.key, "must be 0 or more")
+	for _, n := range limited {
+		if n.val < 0 || n.val > n.limit {
+			return st.badSetting(n.key, "must be 0 to "+pkgman.Strconv_Itoa(n.limit)+" (0 = the default)")
 		}
 	}
 	switch s.HostKeyPolicy {

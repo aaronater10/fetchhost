@@ -89,6 +89,25 @@ func checkConf(c *models.Conf) string {
 		}
 	}
 
+	// Each limit is above zero and holds its default.
+	limits := []struct {
+		key, defKey string
+		limit, def  int
+	}{
+		{"argman.max_targets_limit", "argman.max_targets", c.Argman.MaxTargetsLimit, c.Argman.MaxTargets},
+		{"jobman.max_jobs_limit", "jobman.max_jobs_at_time", c.Jobman.MaxJobsLimit, c.Jobman.MaxJobsAtTime},
+		{"conman.max_output_limit_mb", "conman.max_output_mb", c.Conman.MaxOutputLimitMB, c.Conman.MaxOutputMB},
+		{"conman.command_timeout_limit_sec", "conman.command_timeout_sec", c.Conman.CommandTimeoutLimitSec, c.Conman.CommandTimeoutSec},
+	}
+	for _, l := range limits {
+		if l.limit < 1 {
+			return l.key + " must be 1 or more"
+		}
+		if l.def > l.limit {
+			return l.defKey + " must not be above " + l.key + " (" + pkgman.Strconv_Itoa(l.limit) + ")"
+		}
+	}
+
 	if p := c.Conman.DefaultPort; p < 1 || p > 65535 {
 		return "conman.default_port must be 1 to 65535"
 	}
