@@ -211,15 +211,3 @@ func (r *SSHRunner) signers(creds models.Credentials) ([]pkgman.SSH_Signer, *mod
 	r.keys[id] = signers
 	return signers, nil
 }
-
-// KeyNeedsPassphrase reports whether the private key file is locked with a
-// passphrase.
-func KeyNeedsPassphrase(file string) bool {
-	pem, err := pkgman.OS_ReadFile(file)
-	if err != nil {
-		return false
-	}
-	_, err = pkgman.SSH_ParsePrivateKey(pem)
-	var missing *pkgman.SSH_PassphraseMissingError
-	return pkgman.Errors_As(err, &missing)
-}

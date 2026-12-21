@@ -18,6 +18,7 @@ import (
 	"fetchhost/pkgs/core/menuman"
 	"fetchhost/pkgs/core/models"
 	"fetchhost/pkgs/core/tools"
+	"fetchhost/pkgs/core/userman"
 )
 
 // version is the app version. A release build can set it with
@@ -57,15 +58,27 @@ func run() int {
 		return errman.Report(err)
 	}
 
-	if cmd, ok := argman.SingleInternal(action); ok {
-		return runInternal(env, cmd, raw.TargetArg)
+	// From here Ctrl-C stops the run cleanly. Before this it just ends the app,
+	// so reading stdin can always be stopped.
+	ctx, stop := pkgman.OS_signal_NotifyContext(pkgman.Context_Background(), pkgman.Syscall_SIGINT, pkgman.Syscall_SIGTERM)
+	defer stop()
+
+	users := &userman.Manager{
+		Store:      env.Users,
+		StateDir:   env.StateDir,
+		Ask:        tools.Terminal{},
+		Out:        pkgman.OS_Stderr,
+		AppVersion: env.AppVersion,
 	}
-	return runOnHosts(env, raw, action)
+	if cmd, ok := argman.SingleInternal(action); ok {
+		return runInternal(ctx, env, users, cmd, raw.TargetArg)
+	}
+	return runOnHosts(ctx, env, users, raw, action)
 }
 
 // runInternal runs a command built into the app. A DB that does not load is
 // not an error here: the command gets the reason and decides.
-func runInternal(env *boot.Env, cmd argman.InternalCmd, value string) int {
+func runInternal(ctx pkgman.Context_Context, env *boot.Env, users *userman.Manager, cmd argman.InternalCmd, value string) int {
 	if err := cmd.CheckArg(value); err != nil {
 		return errman.Report(err)
 	}
@@ -74,15 +87,25 @@ func runInternal(env *boot.Env, cmd argman.InternalCmd, value string) int {
 		return errman.Report(models.NewAppError("argman.not_ready", nil).With("item", cmd.Name))
 	}
 	db, dbErr := loadDB(env)
-	text, err := handler(argman.HandlerInput{Value: value, DB: db, DBError: dbErr, AppVersion: env.AppVersion})
+	text, err := handler(argman.HandlerInput{
+		Value: value, DB: db, DBError: dbErr, AppVersion: env.AppVersion,
+		Ctx: ctx, Users: users, UsersErr: env.UserConfErr,
+	})
 	if err != nil {
+		if ctx.Err() != nil {
+			return interrupted()
+		}
 		return errman.Report(err)
 	}
 	return printSegments([]models.OutputSegment{{Text: text + "\n", Stream: models.StreamStdout}})
 }
 
 // runOnHosts runs DB commands on every target and prints the results.
-func runOnHosts(env *boot.Env, raw argman.RawArgs, action models.ParsedAction) int {
+func runOnHosts(ctx pkgman.Context_Context, env *boot.Env, users *userman.Manager, raw argman.RawArgs, action models.ParsedAction) int {
+	// The user's settings shape the whole run, so a bad one stops it here.
+	if env.UserConfErr != nil {
+		return errman.Report(env.UserConfErr)
+	}
 	db, err := loadDB(env)
 	if err != nil {
 		return errman.Report(err)
@@ -103,10 +126,6 @@ func runOnHosts(env *boot.Env, raw argman.RawArgs, action models.ParsedAction) i
 		return errman.Report(err)
 	}
 
-	// From here Ctrl-C stops the run cleanly. Before this it just ends the app.
-	ctx, stop := pkgman.OS_signal_NotifyContext(pkgman.Context_Background(), pkgman.Syscall_SIGINT, pkgman.Syscall_SIGTERM)
-	defer stop()
-
 	if plan.Sensitive && env.Conf.User.ConfirmSensitive {
 		yes, err := tools.Terminal{}.AskYesNo(ctx, menuman.ConfirmSensitive())
 		switch {
@@ -121,19 +140,18 @@ func runOnHosts(env *boot.Env, raw argman.RawArgs, action models.ParsedAction) i
 	}
 
 	isMulti := len(targets) > 1
-	creds, err := stubCredentials(ctx, env.Conf, plan, targets)
-	if ctx.Err() != nil {
-		return interrupted()
-	}
-	if err != nil {
-		return errman.Report(err)
-	}
+	fake := conman.FakeRunner{Tests: env.Conf.Tests, Conf: env.Conf.Conman}
+	real := conman.NewSSHRunner(env.Conf.Conman)
 	if env.Conf.Conman.HostKeyPolicy == models.HostKeyAcceptAll {
 		errman.Warn("Host keys are not checked in this run (host key policy \"accept-all\")")
 	}
-	results := runJobs(ctx, env.Conf, plan, targets, creds, isMulti)
-	creds.Password.Wipe()
-	creds.Passphrase.Wipe()
+
+	res, code := signIn(ctx, env, users, real, fake, targets)
+	if res == nil {
+		return code
+	}
+	results := runJobs(ctx, env.Conf, plan, targets, res, real, fake, isMulti)
+	res.Wipe()
 	if ctx.Err() != nil {
 		return interrupted()
 	}
@@ -148,11 +166,68 @@ func runOnHosts(env *boot.Env, raw argman.RawArgs, action models.ParsedAction) i
 	return code
 }
 
+// signIn gets the sign-in of every real host's account and checks the logins
+// that are due. Test hosts need no account. With no account yet, the setup
+// runs first. A nil result means stop, with the exit code given.
+func signIn(ctx pkgman.Context_Context, env *boot.Env, users *userman.Manager, real *conman.SSHRunner, fake conman.FakeRunner, targets []models.Target) (*userman.Resolved, int) {
+	var hosts []models.Target
+	for _, t := range targets {
+		if !fake.Has(t.Host) {
+			hosts = append(hosts, t)
+		}
+	}
+	if len(hosts) == 0 {
+		return &userman.Resolved{}, models.ExitOK
+	}
+
+	uc := env.UserConf
+	if env.NeedsSetup {
+		pkgman.Fmt_Fprintln(pkgman.OS_Stderr, "No account is set up yet, so the setup runs first.")
+		text, err := users.Init(ctx)
+		if ctx.Err() != nil {
+			return nil, interrupted()
+		}
+		if err != nil {
+			return nil, errman.Report(err)
+		}
+		pkgman.Fmt_Fprintln(pkgman.OS_Stderr, text)
+		if uc, err = env.Users.Load(); err != nil {
+			return nil, errman.Report(err)
+		}
+		if len(uc.Accounts) == 0 {
+			return nil, errman.Report(models.NewAppError("userman.no_accounts", nil))
+		}
+	}
+
+	res, err := users.Resolve(ctx, uc, hosts)
+	if ctx.Err() != nil {
+		return nil, interrupted()
+	}
+	if err != nil {
+		return nil, errman.Report(err)
+	}
+	err = users.VerifyLogins(ctx, res, hosts, func(ctx pkgman.Context_Context, creds models.Credentials, host models.Target) models.HostStatus {
+		return real.Run(ctx, host, creds, verifyPlan).Status
+	})
+	if ctx.Err() != nil {
+		res.Wipe()
+		return nil, interrupted()
+	}
+	if err != nil {
+		res.Wipe()
+		return nil, errman.Report(err)
+	}
+	return res, models.ExitOK
+}
+
+// verifyPlan is what a login check runs: a harmless command.
+var verifyPlan = models.Plan{Items: []models.RunItem{{
+	UserCmd: "hostname", RootCmd: "hostname", Command: "hostname", Header: "Hostname",
+}}}
+
 // runJobs runs the plan on every target, some at a time. A host that could
 // not run is reported as soon as it fails.
-func runJobs(ctx pkgman.Context_Context, conf models.Conf, plan models.Plan, targets []models.Target, creds models.Credentials, isMulti bool) []models.HostResult {
-	fake := conman.FakeRunner{Tests: conf.Tests, Conf: conf.Conman}
-	real := conman.NewSSHRunner(conf.Conman)
+func runJobs(ctx pkgman.Context_Context, conf models.Conf, plan models.Plan, targets []models.Target, res *userman.Resolved, real *conman.SSHRunner, fake conman.FakeRunner, isMulti bool) []models.HostResult {
 
 	report := func(r models.HostResult) models.HostResult {
 		if r.Err != nil {
@@ -163,13 +238,9 @@ func runJobs(ctx pkgman.Context_Context, conf models.Conf, plan models.Plan, tar
 	return jobman.Run(ctx, targets, conf.Jobman.MaxJobsAtTime, jobman.Job[models.Target, models.HostResult]{
 		Do: func(ctx pkgman.Context_Context, t models.Target) models.HostResult {
 			if fake.Has(t.Host) {
-				return report(fake.Run(ctx, t, creds, plan))
+				return report(fake.Run(ctx, t, models.Credentials{}, plan))
 			}
-			c := creds
-			if t.Account != "" {
-				c.Account, c.SSHUsername = t.Account, t.Account
-			}
-			return report(real.Run(ctx, t, c, plan))
+			return report(real.Run(ctx, t, res.For(t), plan))
 		},
 		Skipped: func(t models.Target) models.HostResult {
 			return conman.HostFailed(t, models.StatusCancelled, nil)

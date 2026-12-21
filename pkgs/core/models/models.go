@@ -156,24 +156,6 @@ func ParseAuthMode(s string) (AuthMode, bool) {
 	return "", false
 }
 
-// SudoMode is how an account uses sudo.
-type SudoMode string
-
-const (
-	SudoPassword SudoMode = "password"
-	SudoNoPasswd SudoMode = "nopasswd"
-	SudoNone     SudoMode = "none"
-)
-
-// ParseSudoMode reads a sudo mode.
-func ParseSudoMode(s string) (SudoMode, bool) {
-	switch m := SudoMode(s); m {
-	case SudoPassword, SudoNoPasswd, SudoNone:
-		return m, true
-	}
-	return "", false
-}
-
 // Credentials are what a target signs in with.
 type Credentials struct {
 	Account     string
@@ -183,7 +165,6 @@ type Credentials struct {
 	CertFile    string
 	Passphrase  Secret
 	AuthMode    AuthMode
-	Sudo        SudoMode
 }
 
 ////////////////////////////////////////////////////////////////////

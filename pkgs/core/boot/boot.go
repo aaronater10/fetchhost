@@ -6,6 +6,8 @@ import (
 	"fetchhost/pkgs"
 	"fetchhost/pkgs/core/errman"
 	"fetchhost/pkgs/core/models"
+	"fetchhost/pkgs/core/tools"
+	"fetchhost/pkgs/core/userman"
 )
 
 // Options are the inputs main gives to Init.
@@ -47,7 +49,14 @@ type Env struct {
 	UserConfFile string
 	CustomDBDir  string // where the user's own DB files are read from
 
-	NeedsSetup bool // no user.conf yet
+	// The user's settings and accounts. AppConf is the built-in conf; Conf
+	// has the user's settings applied over it.
+	AppConf     models.Conf
+	Users       userman.Store
+	UserConf    *userman.UserConf
+	UserConfErr error // user.conf could not be used; commands that need it report this
+
+	NeedsSetup bool // no account yet
 }
 
 // Init runs the boot steps in order and returns the Env.
@@ -88,20 +97,82 @@ func Init(opts Options) (*Env, *models.AppError) {
 	if created {
 		errman.Info("Created user folder " + env.UserDir)
 	}
+	removeOldTemps(env)
 
-	// 5. First run. Checking for accounts needs userman (later).
-	env.NeedsSetup = !exists(env.UserConfFile)
+	// 5. User config and first run.
+	loadUserConf(env)
 
-	// 6. User config. Loading user.conf and custom_db_dir need userman (later).
-	env.CustomDBDir = env.CustomDir
-
-	// 7. DB folder.
+	// 6. DB folder.
 	if err := checkDB(env, opts.EnsureDB); err != nil {
 		return nil, err
 	}
 
 	errman.Debug("boot done: root=" + env.RootDir + " db=" + env.DBDir + " user=" + env.UserDir)
 	return env, nil
+}
+
+// loadUserConf reads user.conf and applies its settings. Settings the file
+// did not have yet are written into it. A bad file is kept in UserConfErr,
+// so help and version still work.
+func loadUserConf(env *Env) {
+	env.AppConf = env.Conf
+	env.CustomDBDir = env.CustomDir
+	env.Users = userman.Store{
+		ConfFile: env.UserConfFile,
+		KeysDir:  env.KeysDir,
+		Conf:     env.AppConf,
+		DirMode:  env.Modes.Dir,
+		FileMode: env.Modes.File,
+		KeyMode:  env.Modes.Key,
+	}
+	fileExists := exists(env.UserConfFile)
+	uc, err := env.Users.Load()
+	if err != nil {
+		env.UserConfErr = err
+		return
+	}
+	if fileExists && len(uc.Added) > 0 {
+		if err := env.Users.Save(uc); err != nil {
+			env.UserConfErr = err
+			return
+		}
+		errman.Info("Added new settings to " + env.UserConfFile + ": " + pkgman.Strings_Join(uc.Added, ", "))
+		uc.Added = nil
+	}
+	env.UserConf = uc
+	env.NeedsSetup = len(uc.Accounts) == 0
+	env.Conf = userman.Apply(env.AppConf, uc.Settings)
+	if dir := uc.Settings.CustomDBDir; dir != "" {
+		env.CustomDBDir = homeDir(dir)
+	}
+}
+
+// homeDir turns a leading ~/ into the home folder.
+func homeDir(path string) string {
+	if path == "~" || pkgman.Strings_HasPrefix(path, "~/") {
+		if home, err := pkgman.OS_UserHomeDir(); err == nil {
+			return pkgman.Path_filepath_Join(home, path[1:])
+		}
+	}
+	return pkgman.Path_filepath_Clean(path)
+}
+
+// tempAge is how old a leftover temporary file must be before it is removed,
+// so a save running in another fetchhost at the same time is left alone.
+const tempAge = 24 * pkgman.Time_Hour
+
+// removeOldTemps deletes temporary files that a killed save left behind.
+// A failure here only gets a warning.
+func removeOldTemps(env *Env) {
+	for _, dir := range []string{env.UserDir, env.KeysDir, env.StateDir} {
+		removed, err := tools.RemoveOldTemps(dir, tempAge)
+		for _, name := range removed {
+			errman.Debug("removed leftover temporary file " + pkgman.Path_filepath_Join(dir, name))
+		}
+		if err != nil {
+			errman.Warn("Could not remove leftover temporary files in " + dir)
+		}
+	}
 }
 
 // checkDB reports whether the DB folder is a git clone, and asks EnsureDB to

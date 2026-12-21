@@ -273,7 +273,12 @@ var (
 	Path_filepath_IsAbs        = filepath.IsAbs
 	Path_filepath_Join         = filepath.Join
 	Path_filepath_Rel          = filepath.Rel
+	Path_filepath_SplitList    = filepath.SplitList
 	Path_filepath_WalkDir      = filepath.WalkDir
+)
+
+const (
+	Path_filepath_SeparatorString = string(filepath.Separator)
 )
 
 // runtime
@@ -313,6 +318,7 @@ var (
 	Strings_Fields        = strings.Fields
 	Strings_HasPrefix     = strings.HasPrefix
 	Strings_HasSuffix     = strings.HasSuffix
+	Strings_Index         = strings.Index
 	Strings_IndexByte     = strings.IndexByte
 	Strings_Join          = strings.Join
 	Strings_LastIndexByte = strings.LastIndexByte
@@ -342,6 +348,10 @@ type (
 )
 
 // syscall
+var (
+	Syscall_Access = syscall.Access
+)
+
 const (
 	Syscall_ECONNREFUSED = syscall.ECONNREFUSED
 	Syscall_EMFILE       = syscall.EMFILE
@@ -374,10 +384,12 @@ type (
 var (
 	Time_After = time.After
 	Time_Now   = time.Now
+	Time_Since = time.Since
 	Time_Sleep = time.Sleep
 )
 
 const (
+	Time_Hour   = time.Hour
 	Time_Second = time.Second
 )
 
@@ -431,6 +443,7 @@ var (
 )
 
 const (
+	SSH_UserCert          = ssh.UserCert
 	SSH_ECHO              = ssh.ECHO
 	SSH_OPOST             = ssh.OPOST
 	SSH_KeyAlgoRSA        = ssh.KeyAlgoRSA
