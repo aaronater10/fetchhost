@@ -260,7 +260,41 @@
 
     "userman.key_file_missing": {
         "title": "SSH key file not found",
-        "msg": ["Please provide valid absolute path to your private ssh key file"]
+        "msg": ["The SSH key file \"{path}\" could not be read. Give the full path to your private key file"]
+    },
+    "userman.key_file_bad": {
+        "title": "Not an SSH key",
+        "msg": ["\"{path}\" is not an SSH private key file"]
+    },
+    "userman.key_file_unset": {
+        "title": "No key file",
+        "msg": ["The account \"{account}\" signs in with a key but has no key file set. Run \"fh user-update {account}\""]
+    },
+    "userman.passphrase_wrong": {
+        "title": "Wrong passphrase",
+        "msg": ["The passphrase does not open the key \"{path}\""]
+    },
+    "userman.cert_bad": {
+        "title": "Certificate not usable",
+        "msg": ["The certificate \"{path}\" cannot be used: {reason}"]
+    },
+    "userman.too_many_tries": {
+        "title": "Too many tries",
+        "msg": ["Stopped after too many tries. Nothing was changed"]
+    },
+    "userman.no_default": {
+        "title": "No default account",
+        "msg": [
+            "No default account is set. Set one with \"fh user-default <name>\", ",
+            "or type the account with the host, as account@host"
+        ]
+    },
+    "userman.default_missing": {
+        "title": "Default account missing",
+        "msg": [
+            "The default account \"{account}\" is not set up. ",
+            "Set another with \"fh user-default <name>\", or add it with \"fh user-add {account}\""
+        ]
     },
     "userman.secret_undecryptable": {
         "title": "Stored secret cannot be decrypted",
@@ -321,10 +355,10 @@
         "msg": ["No accounts are set up yet. Run \"fh init\" or \"fh user-add <name>\""]
     },
     "userman.auth_failed": {
-        "title": "Sign-in failed",
+        "title": "Verification failed",
         "msg": [
-            "Could not sign in as \"{account}\". Check your network access and credentials, ",
-            "or update them with \"fh user-update {account}\""
+            "Could not sign in as \"{account}\" to \"{host}\". Check the account on the server and your network. ",
+            "Update the stored login with: fh user-update {account}"
         ]
     },
 

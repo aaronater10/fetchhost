@@ -1,10 +1,12 @@
 package argman
 
 import (
+	pkgman "fetchhost/pkgs"
 	"fetchhost/pkgs/core/dbman"
 	"fetchhost/pkgs/core/errman"
 	"fetchhost/pkgs/core/menuman"
 	"fetchhost/pkgs/core/models"
+	"fetchhost/pkgs/core/userman"
 )
 
 // HandlerInput is what an internal command gets when it runs.
@@ -13,6 +15,10 @@ type HandlerInput struct {
 	DB         *dbman.DB        // nil when the DB could not be loaded
 	DBError    *models.AppError // why the DB could not be loaded
 	AppVersion string
+
+	Ctx      pkgman.Context_Context // ends on Ctrl-C
+	Users    *userman.Manager
+	UsersErr error // user.conf could not be used
 }
 
 // Handler runs an internal command and returns the text to print.
@@ -22,6 +28,36 @@ type Handler func(in HandlerInput) (string, *models.AppError)
 var handlers = map[string]Handler{
 	"help":    runHelp,
 	"version": runVersion,
+
+	"init":         users(func(in HandlerInput) (string, error) { return in.Users.Init(in.Ctx) }),
+	"user-add":     users(func(in HandlerInput) (string, error) { return in.Users.Add(in.Ctx, in.Value) }),
+	"user-update":  users(func(in HandlerInput) (string, error) { return in.Users.Update(in.Ctx, in.Value) }),
+	"user-reset":   users(func(in HandlerInput) (string, error) { return in.Users.Reset(in.Ctx, in.Value) }),
+	"user-remove":  users(func(in HandlerInput) (string, error) { return in.Users.Remove(in.Ctx, in.Value) }),
+	"user-list":    users(func(in HandlerInput) (string, error) { return in.Users.List() }),
+	"user-default": users(func(in HandlerInput) (string, error) { return in.Users.SetDefault(in.Value) }),
+}
+
+// users wraps an account command: it needs a usable user.conf.
+func users(run func(in HandlerInput) (string, error)) Handler {
+	return func(in HandlerInput) (string, *models.AppError) {
+		if in.UsersErr != nil {
+			return "", asAppError(in.UsersErr)
+		}
+		text, err := run(in)
+		if err != nil {
+			return "", asAppError(err)
+		}
+		return text, nil
+	}
+}
+
+func asAppError(err error) *models.AppError {
+	var e *models.AppError
+	if pkgman.Errors_As(err, &e) {
+		return e
+	}
+	return models.NewAppError("errman.internal", err)
 }
 
 // Handler returns the code that runs the command, if it has any yet.
