@@ -104,11 +104,11 @@ func (m *Manager) askMode(ctx pkgman.Context_Context, current models.AuthMode) (
 	return "", models.NewAppError("userman.too_many_tries", nil)
 }
 
-// askUser asks for the user name on the server.
+// askUser asks for the SSH username.
 func (m *Manager) askUser(ctx pkgman.Context_Context, current string, keep bool) (string, error) {
-	prompt := "User name on the servers [Enter = " + current + "]:"
+	prompt := "SSH username [Enter = " + current + "]:"
 	if keep {
-		prompt = "User name on the servers [Enter = keep " + current + "]:"
+		prompt = "SSH username [Enter = keep " + quoteName(current) + "]:"
 	}
 	for i := 0; i < tries; i++ {
 		answer, err := m.askLine(ctx, prompt)

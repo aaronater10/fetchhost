@@ -44,10 +44,7 @@
     },
     "argman.target_syntax": {
         "title": "Bad target",
-        "msg": [
-            "\"{target}\" is not a valid target. ",
-            "Use [account@]host[=option][:port], for example alice@web1=3:2200"
-        ]
+        "msg": ["\"{target}\" is not valid. Use [fh-user@]host[=option][:port], for example prod@web1=3:2200"]
     },
     "argman.too_many_targets": {
         "title": "Too many targets",
@@ -57,11 +54,8 @@
         ]
     },
     "argman.account_unknown": {
-        "title": "Unknown account",
-        "msg": [
-            "No account named \"{account}\" is set up. ",
-            "Add it with \"fh user-add {account}\""
-        ]
+        "title": "Unknown FH user",
+        "msg": ["No FH user \"{account}\". Add it with: fh user-add {account}"]
     },
     "argman.cannot_use_internal": {
         "title": "For \"{item}\" command",
@@ -122,25 +116,16 @@
         ]
     },
     "conman.user_access": {
-        "title": "User access issue",
-        "msg": [
-            "Common causes: your account does not exist on the remote host, ",
-            "Bad username or password used, or connection issues. please try again"
-        ]
+        "title": "Sign-in refused",
+        "msg": ["SSH username \"{user}\" (FH user \"{account}\") could not sign in. Common causes: the SSH account does not exist on the host, a wrong password or key, or connection issues. Fix it with: fh user-update {account}"]
     },
     "conman.ssh_key_bad": {
         "title": "Bad SSH key",
-        "msg": [
-            "SSH private key changed or corrupted and could not be used. ",
-            "Please update your ssh key path or file with \"fh user-update {account}\""
-        ]
+        "msg": ["The SSH private key for FH user \"{account}\" was changed or damaged and could not be used. Fix it with: fh user-update {account}"]
     },
     "conman.sudo_password": {
-        "title": "User access issue",
-        "msg": [
-            "Bad password potentially used, or connection issues. ",
-            "Please update user password with \"fh user-update {account}\", or try connecting again"
-        ]
+        "title": "Sudo password refused",
+        "msg": ["Sudo refused the stored password for SSH username \"{user}\" (FH user \"{account}\"), or the connection dropped. Fix it with: fh user-update {account}"]
     },
     "conman.cmd_timeout": {
         "title": "Command timed out",
@@ -167,11 +152,7 @@
     },
     "conman.sudo_denied": {
         "title": "Sudo not allowed",
-        "msg": [
-            "Command \"{command}\" needs elevated access (sudo), and the account could not use it on this host. ",
-            "Common causes: the account has no sudo rights there, sudo asks for a password that was not given, ",
-            "or sudo is not installed"
-        ]
+        "msg": ["Command \"{command}\" needs sudo, and SSH username \"{user}\" could not use it on this host. Common causes: no elevation rights there, sudo asks for a password that is not stored, or sudo is not installed"]
     },
     "conman.output_cut": {
         "title": "Output cut",
@@ -267,8 +248,8 @@
         "msg": ["\"{path}\" is not an SSH private key file"]
     },
     "userman.key_file_unset": {
-        "title": "No key file",
-        "msg": ["The account \"{account}\" signs in with a key but has no key file set. Run \"fh user-update {account}\""]
+        "title": "No SSH key file",
+        "msg": ["FH user \"{account}\" signs in with a key but has none set. Run: fh user-update {account}"]
     },
     "userman.passphrase_wrong": {
         "title": "Wrong passphrase",
@@ -283,25 +264,16 @@
         "msg": ["Stopped after too many tries. Nothing was changed"]
     },
     "userman.no_default": {
-        "title": "No default account",
-        "msg": [
-            "No default account is set. Set one with \"fh user-default <name>\", ",
-            "or type the account with the host, as account@host"
-        ]
+        "title": "No default FH user",
+        "msg": ["Set one with: fh user-default <name>, or type fh-user@host"]
     },
     "userman.default_missing": {
-        "title": "Default account missing",
-        "msg": [
-            "The default account \"{account}\" is not set up. ",
-            "Set another with \"fh user-default <name>\", or add it with \"fh user-add {account}\""
-        ]
+        "title": "Default FH user missing",
+        "msg": ["Default FH user \"{account}\" is not set up. Set another with: fh user-default <name>, or add it with: fh user-add {account}"]
     },
     "userman.secret_undecryptable": {
-        "title": "Stored secret cannot be decrypted",
-        "msg": [
-            "The stored login for \"{account}\" cannot be read: its key file or the secret was changed or damaged. ",
-            "Run \"fh user-reset {account}\" to make a new key and enter the login again"
-        ]
+        "title": "Stored login unreadable",
+        "msg": ["The stored login for FH user \"{account}\" cannot be decrypted. Run: fh user-reset {account}"]
     },
     "userman.conf_invalid": {
         "title": "Invalid user settings",
@@ -315,59 +287,53 @@
         "title": "Invalid user setting",
         "msg": [
             "The setting \"max_jobs_at_time\" in \"{file}\" must be 0 to {limit}. ",
-            "Many logins at once can look like an attack and get the account or server blocked. ",
-            "Work with your security team first, so they approve the fetchhost account and the server it runs from"
+            "Many logins at once can look like an attack and get the SSH account or server blocked. ",
+            "Work with your security team first, so they approve the SSH account and the machine fetchhost runs from"
         ]
     },
     "userman.account_bad": {
-        "title": "Invalid account",
-        "msg": ["The account \"{account}\" in \"{file}\" {reason}. Edit the file or run \"fh user-update {account}\""]
+        "title": "Invalid FH user",
+        "msg": ["FH user \"{account}\" in \"{file}\" {reason}. Fix it with: fh user-update {account}"]
     },
     "userman.account_name_bad": {
-        "title": "Invalid account name",
-        "msg": [
-            "The account name {account} is not allowed. ",
-            "Use 1 to 32 letters, digits, dots, dashes or underscores, not starting with a dot or dash"
-        ]
+        "title": "Invalid FH user name",
+        "msg": ["{account} is not allowed. Use 1 to 32 letters, digits, dots, dashes or underscores, not starting with a dot or dash"]
     },
     "userman.key_missing": {
-        "title": "Account key missing",
-        "msg": ["The key file for \"{account}\" is missing. Run \"fh user-reset {account}\" to make a new key and enter the login again"]
+        "title": "FH user key missing",
+        "msg": ["The key for FH user \"{account}\" is missing. Run: fh user-reset {account}"]
     },
     "userman.key_damaged": {
-        "title": "Account key damaged",
-        "msg": ["The key file for \"{account}\" is damaged. Run \"fh user-reset {account}\" to make a new key and enter the login again"]
+        "title": "FH user key damaged",
+        "msg": ["The key for FH user \"{account}\" is damaged. Run: fh user-reset {account}"]
     },
     "userman.key_open": {
-        "title": "Account key not protected",
-        "msg": ["The key file for \"{account}\" can be read or changed by other users (mode {mode}), so it is not used. Fix it with: chmod 400 {path}"]
+        "title": "FH user key not protected",
+        "msg": ["The key for FH user \"{account}\" is readable by others (mode {mode}), so it is not used. Fix it with: chmod 400 {path}"]
     },
     "userman.key_owner": {
-        "title": "Account key not yours",
-        "msg": ["The key file for \"{account}\" belongs to another user, so it is not used. Remove {path}, then run \"fh user-reset {account}\" to make a new key and enter the login again"]
+        "title": "FH user key not yours",
+        "msg": ["The key for FH user \"{account}\" belongs to another user, so it is not used. Remove {path}, then run: fh user-reset {account}"]
     },
     "userman.key_remove": {
-        "title": "Could not remove key",
-        "msg": ["Could not remove the key file for \"{account}\""]
+        "title": "Could not remove FH user key",
+        "msg": ["Could not remove the key for FH user \"{account}\""]
     },
     "userman.key_exists": {
-        "title": "Account key exists",
-        "msg": ["A key file for \"{account}\" already exists and was not replaced"]
+        "title": "FH user key exists",
+        "msg": ["A key for FH user \"{account}\" already exists and was not replaced"]
     },
     "userman.account_exists": {
-        "title": "Account exists",
-        "msg": ["An account named \"{account}\" already exists. Use \"fh user-update {account}\" to change it"]
+        "title": "FH user exists",
+        "msg": ["FH user \"{account}\" already exists. Change it with: fh user-update {account}"]
     },
     "userman.no_accounts": {
-        "title": "No accounts",
-        "msg": ["No accounts are set up yet. Run \"fh init\" or \"fh user-add <name>\""]
+        "title": "No FH users",
+        "msg": ["None set up yet. Run: fh init or fh user-add <name>"]
     },
     "userman.auth_failed": {
         "title": "Verification failed",
-        "msg": [
-            "Could not sign in as \"{account}\" to \"{host}\". Check the account on the server and your network. ",
-            "Update the stored login with: fh user-update {account}"
-        ]
+        "msg": ["Could not sign in to \"{host}\" as SSH username \"{user}\" (FH user \"{account}\"). Fix it with: fh user-update {account}"]
     },
 
     "installman.offline": {

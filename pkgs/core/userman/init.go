@@ -17,24 +17,24 @@ var disclaimer = []string{
 	"fetchhost stores your login on this machine, in ~/.fetchhost.",
 	"",
 	"Your password and SSH key passphrase are encrypted with AES-256-GCM",
-	"(256-bit), using a random key made just for that account. Each",
-	"account's key is kept in ~/.fetchhost/keys, readable only by you.",
-	"Your SSH private key file is not copied: fetchhost only saves where",
-	"it is, so keep that file protected as usual.",
+	"(256-bit), using a random key made just for that FH user. Each",
+	"FH user's key is kept in ~/.fetchhost/keys, readable only by you.",
+	"Your SSH private key file is not copied: fetchhost only saves its",
+	"path, so keep that file protected as usual.",
 	"",
 	"This protects your login from casual reading, backups and accidental",
-	"sharing, but not from someone who can use your account on this",
+	"sharing, but not from someone who can use your login on this",
 	"machine.",
 	"",
-	"Recommended: use a dedicated service account (and its own key or",
+	"Recommended: use a dedicated SSH service account (and its own key or",
 	"certificate) just for fetchhost. If you suspect misuse, you can",
-	"disable that one account or revoke that one credential without",
+	"disable that one SSH account or revoke that one credential without",
 	"affecting anyone else.",
 	"",
-	"fetchhost runs read-only commands, but the account's rights on your",
+	"fetchhost runs read-only commands, but the SSH account's rights on your",
 	"servers are the real limit. fetchhost cannot make an over-privileged",
-	"account safe. You are responsible for the accounts and servers you",
-	"use it with.",
+	"SSH account safe. You are responsible for the SSH accounts and servers",
+	"you use it with.",
 	"",
 }
 
@@ -97,8 +97,8 @@ func (m *Manager) Init(ctx pkgman.Context_Context) (string, error) {
 	var out []string
 	existing := len(uc.Accounts) > 0
 	if existing {
-		m.say("fetchhost is already set up. Accounts: " + pkgman.Strings_Join(accountNames(uc), ", ") + ".")
-		yes, err := m.Ask.AskYesNo(ctx, "Add another account? (y/n)")
+		m.say("Already set up. FH users: " + quoteNames(accountNames(uc)) + ".")
+		yes, err := m.Ask.AskYesNo(ctx, "Add another FH user? (y/n)")
 		if err != nil {
 			return "", err
 		}
@@ -132,16 +132,17 @@ func (m *Manager) Init(ctx pkgman.Context_Context) (string, error) {
 	return joinLines(out), nil
 }
 
-// addAsked asks for a new account name, then adds it.
+// addAsked asks for a new FH user name, then adds it.
 func (m *Manager) addAsked(ctx pkgman.Context_Context, uc *UserConf) (string, error) {
 	suggest := pkgman.OS_Getenv("USER")
 	if !ValidName(suggest) || saved(uc, suggest) {
 		suggest = ""
 	}
-	prompt := "Account name, the name you will use in account@host:"
+	prompt := "FH user name:"
 	if suggest != "" {
-		prompt = "Account name, the name you will use in account@host [Enter = " + suggest + "]:"
+		prompt = "FH user name [Enter = " + suggest + "]:"
 	}
+	m.say(fhUserNote...)
 	for i := 0; i < tries; i++ {
 		name, err := m.askLine(ctx, prompt)
 		if err != nil {
@@ -154,7 +155,7 @@ func (m *Manager) addAsked(ctx pkgman.Context_Context, uc *UserConf) (string, er
 		case !ValidName(name):
 			m.say("Use 1 to 32 letters, digits, dots, dashes or underscores, not starting with a dot or dash.")
 		case saved(uc, name):
-			m.say("That account already exists.")
+			m.say("FH user " + quoteName(name) + " already exists.")
 		default:
 			return m.add(ctx, name, false)
 		}
@@ -175,7 +176,7 @@ func (m *Manager) initSettings(ctx pkgman.Context_Context, existing bool) (strin
 		return "", err
 	}
 	before := uc.Settings
-	if uc.Settings.TerminalTitle, err = m.askToggle(ctx, "Show account@host in the terminal title?", uc.Settings.TerminalTitle); err != nil {
+	if uc.Settings.TerminalTitle, err = m.askToggle(ctx, "Show fh-user@host in the terminal title?", uc.Settings.TerminalTitle); err != nil {
 		return "", err
 	}
 	if uc.Settings.PasswordVerification, err = m.askToggle(ctx, "Check each login works once a day, before a run?", uc.Settings.PasswordVerification); err != nil {

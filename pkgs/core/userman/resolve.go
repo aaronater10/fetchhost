@@ -137,8 +137,8 @@ func (m *Manager) credentials(ctx pkgman.Context_Context, uc *UserConf, name str
 				return c, a, err
 			}
 		} else {
-			m.say("The account " + name + " has no stored password.")
-			if c.Password, err = m.askSecret(ctx, "Password for "+name+":", false); err != nil {
+			m.say("FH user " + quoteName(name) + " has no stored password.")
+			if c.Password, err = m.askSecret(ctx, "Password for FH user "+quoteName(name)+":", false); err != nil {
 				return c, a, err
 			}
 			newSecrets[FieldPassword] = copySecret(c.Password)

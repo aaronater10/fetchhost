@@ -182,7 +182,7 @@ func signIn(ctx pkgman.Context_Context, env *boot.Env, users *userman.Manager, r
 
 	uc := env.UserConf
 	if env.NeedsSetup {
-		pkgman.Fmt_Fprintln(pkgman.OS_Stderr, "No account is set up yet, so the setup runs first.")
+		pkgman.Fmt_Fprintln(pkgman.OS_Stderr, "No FH user is set up yet, so setup runs first.")
 		text, err := users.Init(ctx)
 		if ctx.Err() != nil {
 			return nil, interrupted()

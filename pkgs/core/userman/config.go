@@ -59,8 +59,8 @@ type setting struct {
 func (st Store) settingList(s *Settings) []setting {
 	c := st.Conf
 	return []setting{
-		{"default_account", "Account used when a target has no account@", &s.DefaultAccount},
-		{"terminal_title", "true = show account@host in the terminal title (sends escape codes)", &s.TerminalTitle},
+		{"default_account", "FH user used when a target has no fh-user@", &s.DefaultAccount},
+		{"terminal_title", "true = show fh-user@host in the terminal title (sends escape codes)", &s.TerminalTitle},
 		{"password_verification", "true = check the login once every 24 hours; false = never check", &s.PasswordVerification},
 		{"confirm_sensitive", "true = ask before running sensitive commands", &s.ConfirmSensitive},
 		{"store_key_passphrase", "true = store a key's passphrase encrypted; false = ask every run", &s.StoreKeyPassphrase},
@@ -197,7 +197,7 @@ func decodeValue(raw pkgman.JSON_RawMessage, ptr any) string {
 func (st Store) readAccount(name string, raw pkgman.JSON_RawMessage) (Account, error) {
 	var a Account
 	if !ValidName(name) {
-		return a, st.invalid(pkgman.Errors_New("the account name " + quoteName(name) +
+		return a, st.invalid(pkgman.Errors_New("the FH user name " + quoteName(name) +
 			" is not allowed: use 1 to 32 letters, digits, dots, dashes or underscores, not starting with a dot or dash"))
 	}
 	if err := decodeStrict(raw, &a); err != nil {

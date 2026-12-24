@@ -5,11 +5,19 @@ import (
 	"fetchhost/pkgs/core/models"
 )
 
-// serviceAccountNote is shown when an account is added.
+// serviceAccountNote is shown when an FH user is added.
 var serviceAccountNote = []string{
-	"Recommended: use a dedicated service account (and its own key or certificate) just",
-	"for fetchhost. If you suspect misuse, you can disable that one account or revoke",
-	"that one credential without affecting anyone else.",
+	"Recommended: use a dedicated SSH service account (and its own key or certificate)",
+	"just for fetchhost. If you suspect misuse, you can disable that one SSH account",
+	"or revoke that one credential without affecting anyone else.",
+	"",
+}
+
+// fhUserNote explains what an FH user is, before one is named.
+var fhUserNote = []string{
+	"An FH user is tied to one SSH account. The default FH user is used",
+	"automatically on hosts, or type another before the @ (prod@web1).",
+	"Tip: you can make it the same as the SSH username for simplicity.",
 	"",
 }
 
@@ -78,8 +86,9 @@ func (m *Manager) add(ctx pkgman.Context_Context, name string, advice bool) (str
 	}
 	if advice {
 		m.say(serviceAccountNote...)
+		m.say(fhUserNote...)
 	}
-	m.say("Adding the account " + name + ".")
+	m.say("Adding FH user " + quoteName(name) + ".")
 
 	a := Account{Secrets: map[string]string{}}
 	secrets := map[string]models.Secret{}
@@ -131,9 +140,9 @@ func (m *Manager) add(ctx pkgman.Context_Context, name string, advice bool) (str
 		return "", err
 	}
 
-	msg := "Added the account " + name + "."
+	msg := "Added FH user " + quoteName(name) + " (SSH username " + quoteName(a.SSHUsername) + ")."
 	if isDefault {
-		msg += " It is the default account."
+		msg += " It is the default."
 	}
 	return joinLines(append(notes, msg)), nil
 }
@@ -186,7 +195,7 @@ func (m *Manager) Update(ctx pkgman.Context_Context, name string) (string, error
 		return "", err
 	}
 	defer key.Wipe()
-	m.say("Updating the account " + name + ". Press Enter to keep an answer.")
+	m.say("Updating FH user " + quoteName(name) + ". Enter keeps an answer.")
 
 	if a.SSHUsername, err = m.askUser(ctx, a.SSHUsername, true); err != nil {
 		return "", err
@@ -242,7 +251,7 @@ func (m *Manager) Update(ctx pkgman.Context_Context, name string) (string, error
 	if err := m.Store.Save(uc); err != nil {
 		return "", err
 	}
-	return joinLines(append(notes, "Updated the account "+name+".")), nil
+	return joinLines(append(notes, "Updated FH user "+quoteName(name)+".")), nil
 }
 
 // updatePassword asks for a new password. With one stored, Enter keeps it
@@ -361,8 +370,8 @@ func (m *Manager) Reset(ctx pkgman.Context_Context, name string) (string, error)
 	if err != nil {
 		return "", err
 	}
-	m.say("Resetting the account "+name+": it gets a new key, and its secrets are asked for again.",
-		"Until this finishes, the account stays as it is.")
+	m.say("Resetting FH user "+quoteName(name)+": new key, and its password or passphrase is asked again.",
+		"Nothing changes until it finishes, and nothing changes on the actual servers.")
 
 	secrets := map[string]models.Secret{}
 	defer wipeAll(secrets)
@@ -408,7 +417,7 @@ func (m *Manager) Reset(ctx pkgman.Context_Context, name string) (string, error)
 		return "", err
 	}
 	m.forgetVerified(name)
-	return joinLines(append(notes, "Reset the account "+name+": new key and secrets saved.")), nil
+	return joinLines(append(notes, "Reset FH user "+quoteName(name)+".")), nil
 }
 
 ////////////////////////////////////////////////////////////////////
@@ -420,20 +429,21 @@ func (m *Manager) Remove(ctx pkgman.Context_Context, name string) (string, error
 	if err := checkName(name); err != nil {
 		return "", err
 	}
-	name, uc, _, err := m.find(name)
+	name, uc, a, err := m.find(name)
 	if err != nil {
 		return "", err
 	}
-	yes, err := m.Ask.AskYesNo(ctx, "Remove the account "+name+" and its stored login? (y/n)")
+	yes, err := m.Ask.AskYesNo(ctx, "Remove FH user "+quoteName(name)+"? SSH account "+quoteName(a.SSHUsername)+
+		" on the actual servers is not touched. (y/n)")
 	if err != nil {
 		return "", err
 	}
 	if !yes {
-		return "Did not remove the account " + name + ".", nil
+		return "Kept FH user " + quoteName(name) + ".", nil
 	}
 	delete(uc.Accounts, name)
 
-	msg := "Removed the account " + name + "."
+	msg := "Removed FH user " + quoteName(name) + "."
 	if uc.Settings.DefaultAccount == name {
 		uc.Settings.DefaultAccount = ""
 		if len(uc.Accounts) > 0 {
@@ -444,9 +454,9 @@ func (m *Manager) Remove(ctx pkgman.Context_Context, name string) (string, error
 			uc.Settings.DefaultAccount = pick
 		}
 		if uc.Settings.DefaultAccount == "" {
-			msg += " There is no default account now: set one with \"fh user-default <name>\"."
+			msg += " No default now. Set one with: fh user-default <name>"
 		} else {
-			msg += " The default account is now " + uc.Settings.DefaultAccount + "."
+			msg += " The default is now " + quoteName(uc.Settings.DefaultAccount) + "."
 		}
 	}
 	if err := m.Store.Save(uc); err != nil {
@@ -461,16 +471,16 @@ func (m *Manager) Remove(ctx pkgman.Context_Context, name string) (string, error
 }
 
 func (m *Manager) askDefault(ctx pkgman.Context_Context, uc *UserConf) (string, error) {
-	m.say("Accounts: " + pkgman.Strings_Join(accountNames(uc), ", "))
+	m.say("FH users: " + quoteNames(accountNames(uc)))
 	for i := 0; i < tries; i++ {
-		answer, err := m.askLine(ctx, "New default account (Enter = none):")
+		answer, err := m.askLine(ctx, "New default FH user (Enter = none):")
 		if err != nil || answer == "" {
 			return "", err
 		}
 		if saved(uc, answer) {
 			return answer, nil
 		}
-		m.say("No account named " + quoteName(answer) + ".")
+		m.say("No FH user " + quoteName(answer) + ".")
 	}
 	return "", models.NewAppError("userman.too_many_tries", nil)
 }
@@ -488,7 +498,7 @@ func (m *Manager) SetDefault(name string) (string, error) {
 	if err := m.Store.Save(uc); err != nil {
 		return "", err
 	}
-	return "The default account is now " + name + ".", nil
+	return "The default FH user is now " + quoteName(name) + ".", nil
 }
 
 // List shows each account. It never shows a secret, only which ones are
@@ -523,9 +533,18 @@ func (m *Manager) List() (string, error) {
 	}
 	w.Flush()
 	if d := uc.Settings.DefaultAccount; d != "" && !saved(uc, d) {
-		b.WriteString("\nThe default account " + quoteName(d) + " is not set up. Set one with \"fh user-default <name>\".\n")
+		b.WriteString("\nDefault FH user " + quoteName(d) + " is not set up. Set one with: fh user-default <name>\n")
 	}
 	return pkgman.Strings_TrimRight(b.String(), "\n"), nil
+}
+
+// quoteNames lists names in quotes: "a", "b".
+func quoteNames(names []string) string {
+	q := make([]string, len(names))
+	for i, n := range names {
+		q[i] = quoteName(n)
+	}
+	return pkgman.Strings_Join(q, ", ")
 }
 
 func accountNames(uc *UserConf) []string {

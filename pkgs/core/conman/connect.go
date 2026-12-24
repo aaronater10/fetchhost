@@ -43,7 +43,7 @@ func (r *SSHRunner) connect(ctx pkgman.Context_Context, target models.Target, cr
 			return nil, models.StatusTimeout, models.NewAppError("conman.conn_timeout", nil).
 				With("host", addr).With("limit", pkgman.Strconv_Itoa(limit))
 		}
-		status, err := explain(cause, addr)
+		status, err := explain(cause, addr, creds)
 		return nil, status, err
 	}
 
@@ -88,7 +88,7 @@ func (r *SSHRunner) connect(ctx pkgman.Context_Context, target models.Target, cr
 }
 
 // explain picks the message for a failed connection or sign-in.
-func explain(cause error, addr string) (models.HostStatus, *models.AppError) {
+func explain(cause error, addr string, creds models.Credentials) (models.HostStatus, *models.AppError) {
 	switch {
 	case tooManyFiles(cause):
 		return models.StatusConnectFailed, models.NewAppError("conman.too_many_files", nil)
@@ -97,7 +97,8 @@ func explain(cause error, addr string) (models.HostStatus, *models.AppError) {
 	case pkgman.Errors_Is(cause, errPasswordUsed),
 		pkgman.Strings_Contains(cause.Error(), "unable to authenticate"),
 		pkgman.Strings_Contains(cause.Error(), "authentication failures"):
-		return models.StatusAuthFailed, models.NewAppError("conman.user_access", nil)
+		return models.StatusAuthFailed, models.NewAppError("conman.user_access", nil).
+			With("account", creds.Account).With("user", creds.SSHUsername)
 	}
 	return models.StatusConnectFailed, models.NewAppError("conman.host_unreachable", cause)
 }

@@ -112,7 +112,8 @@ func (m *Manager) VerifyLogins(ctx pkgman.Context_Context, res *Resolved, target
 				return ctx.Err()
 			}
 			if status == models.StatusAuthFailed {
-				return models.NewAppError("userman.auth_failed", nil).With("account", name).With("host", host.Label())
+				return models.NewAppError("userman.auth_failed", nil).With("account", name).
+					With("user", res.Creds[name].SSHUsername).With("host", host.Label())
 			}
 			if status == models.StatusOK {
 				reached = true

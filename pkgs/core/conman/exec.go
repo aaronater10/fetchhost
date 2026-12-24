@@ -116,11 +116,13 @@ func sudoError(text string, creds models.Credentials, item models.RunItem) *mode
 	if !creds.Password.Empty() {
 		for _, sign := range []string{"try again", "incorrect password", "password is required", "no password was provided"} {
 			if pkgman.Strings_Contains(text, sign) {
-				return models.NewAppError("conman.sudo_password", nil).With("account", creds.Account)
+				return models.NewAppError("conman.sudo_password", nil).
+					With("account", creds.Account).With("user", creds.SSHUsername)
 			}
 		}
 	}
-	return models.NewAppError("conman.sudo_denied", nil).With("command", item.RootCmd)
+	return models.NewAppError("conman.sudo_denied", nil).
+		With("command", item.RootCmd).With("user", creds.SSHUsername)
 }
 
 // output collects what a command prints, up to max bytes.
