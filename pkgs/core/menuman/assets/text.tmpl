@@ -1,16 +1,17 @@
 {{define "examples" -}}
 Example command usage:
+  (connections use your default FH user and port 22, unless you set them)
 
-  General:           fh <command> <host>
-  Multi-Command:     fh <command>,<command>,<command> <host>
-  Multi-Host:        fh <command> <host>,<host>,<host>
-  FH-User / Port:    fh <command> <fh-user>@<host>
-                     fh <command> <host>:<port>
-                     fh <command> <fh-user>@<host>:<port>
-  Per-Cmd Format:    fh <json-command> <host>
-                     fh <command>,<json-command>,<command> <host>
-  Multi-Cmd Format:  fh <json=command>,<command>,<command> <host>
-  Internal:          fh <command>
+  Basic:               fh <command> <host>
+  Multi-Command:       fh <command>,<command>,<command> <host>
+  Multi-Host:          fh <command> <host>,<host>,<host>
+  Optional User/Port:  fh <command> <fh-user>@<host>
+                       fh <command> <host>:<port>
+                       fh <command> <fh-user>@<host>:<port>
+  Per-Cmd Format:      fh <json-command> <host>
+                       fh <command>,<json-command>,<command> <host>
+  Multi-Cmd Format:    fh <json=command>,<command>,<command> <host>
+  Internal:            fh <command>
 {{- end}}
 
 {{define "no_fh_users" -}}
