@@ -23,9 +23,14 @@ func render(name string, data any) string {
 	return b.String()
 }
 
-// UsageBlock is shown on argument errors and at the top of help.
+// UsageBlock is shown when fh is run with no command, and on argument errors.
 func UsageBlock() string {
 	return render("usage", nil)
+}
+
+// NoFHUsers is shown above the usage block when no FH user is set up yet.
+func NoFHUsers() string {
+	return render("no_fh_users", nil)
 }
 
 // NoticeCustomDB is the custom commands notice shown under help.

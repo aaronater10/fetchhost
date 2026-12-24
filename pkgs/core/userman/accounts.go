@@ -144,6 +144,7 @@ func (m *Manager) add(ctx pkgman.Context_Context, name string, advice bool) (str
 	if isDefault {
 		msg += " It is the default."
 	}
+	m.say("")
 	return joinLines(append(notes, msg)), nil
 }
 
@@ -251,6 +252,7 @@ func (m *Manager) Update(ctx pkgman.Context_Context, name string) (string, error
 	if err := m.Store.Save(uc); err != nil {
 		return "", err
 	}
+	m.say("")
 	return joinLines(append(notes, "Updated FH user "+quoteName(name)+".")), nil
 }
 
@@ -417,6 +419,7 @@ func (m *Manager) Reset(ctx pkgman.Context_Context, name string) (string, error)
 		return "", err
 	}
 	m.forgetVerified(name)
+	m.say("")
 	return joinLines(append(notes, "Reset FH user "+quoteName(name)+".")), nil
 }
 
@@ -439,6 +442,7 @@ func (m *Manager) Remove(ctx pkgman.Context_Context, name string) (string, error
 		return "", err
 	}
 	if !yes {
+		m.say("")
 		return "Kept FH user " + quoteName(name) + ".", nil
 	}
 	delete(uc.Accounts, name)
@@ -447,6 +451,7 @@ func (m *Manager) Remove(ctx pkgman.Context_Context, name string) (string, error
 	if uc.Settings.DefaultAccount == name {
 		uc.Settings.DefaultAccount = ""
 		if len(uc.Accounts) > 0 {
+			m.say("")
 			pick, err := m.askDefault(ctx, uc)
 			if err != nil {
 				return "", err
@@ -467,6 +472,7 @@ func (m *Manager) Remove(ctx pkgman.Context_Context, name string) (string, error
 		return "", err
 	}
 	m.forgetVerified(name)
+	m.say("")
 	return msg, nil
 }
 

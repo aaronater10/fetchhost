@@ -48,6 +48,9 @@ func run() int {
 	raw, err := argman.Collect(pkgman.OS_Args[1:], pkgman.OS_Stdin)
 	if err != nil {
 		if err.ID == "argman.usage" {
+			if env.NeedsSetup {
+				pkgman.Fmt_Fprintln(pkgman.OS_Stderr, menuman.NoFHUsers()+"\n")
+			}
 			pkgman.Fmt_Fprintln(pkgman.OS_Stderr, errman.Text(err)) // as it is, without the error prefix
 			return models.ExitError
 		}

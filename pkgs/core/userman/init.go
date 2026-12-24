@@ -14,17 +14,19 @@ const disclaimerFile = "disclaimer.json"
 
 // disclaimer is shown once, before the first setup.
 var disclaimer = []string{
-	"fetchhost stores your login on this machine, in ~/.fetchhost.",
+	"------------------------------ DISCLAIMER ------------------------------",
 	"",
-	"Your password and SSH key passphrase are encrypted with AES-256-GCM",
-	"(256-bit), using a random key made just for that FH user. Each",
+	"fetchhost stores your SSH login(s) on this machine, in ~/.fetchhost.",
+	"",
+	"Your SSH passwords and key passphrases are encrypted with AES-256-GCM",
+	"(256-bit), using a random key made just for each FH user. Each",
 	"FH user's key is kept in ~/.fetchhost/keys, readable only by you.",
 	"Your SSH private key file is not copied: fetchhost only saves its",
 	"path, so keep that file protected as usual.",
 	"",
-	"This protects your login from casual reading, backups and accidental",
-	"sharing, but not from someone who can use your login on this",
-	"machine.",
+	"This protects your SSH logins from casual reading, backups and",
+	"accidental sharing, but not from someone who can sign in to this",
+	"machine as you.",
 	"",
 	"Recommended: use a dedicated SSH service account (and its own key or",
 	"certificate) just for fetchhost. If you suspect misuse, you can",
@@ -35,6 +37,8 @@ var disclaimer = []string{
 	"servers are the real limit. fetchhost cannot make an over-privileged",
 	"SSH account safe. You are responsible for the SSH accounts and servers",
 	"you use it with.",
+	"",
+	"------------------------------------------------------------------------",
 	"",
 }
 
@@ -72,9 +76,10 @@ func (m *Manager) acceptDisclaimer() error {
 	return tools.WriteFileAtomic(m.disclaimerPath(), append(data, '\n'), m.Store.FileMode)
 }
 
-// Init is the first-time setup: the disclaimer, the first account, the
-// optional settings and the fh link. On an existing setup it asks before
-// changing anything.
+// Init is the first-time setup: the disclaimer, the first FH user, the
+// optional settings and the fh shortcut. On an existing setup it asks before
+// changing anything. Each part ends with a blank line, so the parts stand
+// apart, and its result is shown as soon as it is done.
 func (m *Manager) Init(ctx pkgman.Context_Context) (string, error) {
 	uc, err := m.Store.Load()
 	if err != nil {
@@ -82,7 +87,7 @@ func (m *Manager) Init(ctx pkgman.Context_Context) (string, error) {
 	}
 	if !m.disclaimerAccepted() {
 		m.say(disclaimer...)
-		yes, err := m.Ask.AskYesNo(ctx, "Do you accept? (y/n)")
+		yes, err := m.Ask.AskYesNo(ctx, "Do you accept the above disclaimer? (y/n)")
 		if err != nil {
 			return "", err
 		}
@@ -92,9 +97,9 @@ func (m *Manager) Init(ctx pkgman.Context_Context) (string, error) {
 		if err := m.acceptDisclaimer(); err != nil {
 			return "", err
 		}
+		m.say("")
 	}
 
-	var out []string
 	existing := len(uc.Accounts) > 0
 	if existing {
 		m.say("Already set up. FH users: " + quoteNames(accountNames(uc)) + ".")
@@ -107,29 +112,31 @@ func (m *Manager) Init(ctx pkgman.Context_Context) (string, error) {
 			if err != nil {
 				return "", err
 			}
-			out = append(out, msg)
+			m.say(msg)
 		}
 	} else {
 		msg, err := m.addAsked(ctx, uc)
 		if err != nil {
 			return "", err
 		}
-		out = append(out, msg)
+		m.say(msg)
 	}
+	m.say("")
 
 	msg, err := m.initSettings(ctx, existing)
 	if err != nil {
 		return "", err
 	}
 	if msg != "" {
-		out = append(out, msg)
+		m.say(msg)
 	}
+	m.say("")
 
 	if msg, err = m.offerLink(ctx); err != nil {
 		return "", err
 	}
-	out = append(out, msg, "Setup is done.")
-	return joinLines(out), nil
+	m.say(msg, "")
+	return "Setup is done.", nil
 }
 
 // addAsked asks for a new FH user name, then adds it.
