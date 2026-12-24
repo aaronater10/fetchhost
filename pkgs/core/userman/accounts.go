@@ -441,6 +441,12 @@ func (m *Manager) Remove(ctx pkgman.Context_Context, name string) (string, error
 	if err != nil {
 		return "", err
 	}
+	if yes && uc.Settings.DefaultAccount == name {
+		yes, err = m.Ask.AskYesNo(ctx, "This removes your default FH user "+quoteName(name)+". Are you sure? (y/n)")
+		if err != nil {
+			return "", err
+		}
+	}
 	if !yes {
 		m.say("")
 		return "Kept FH user " + quoteName(name) + ".", nil
@@ -474,6 +480,49 @@ func (m *Manager) Remove(ctx pkgman.Context_Context, name string) (string, error
 	m.forgetVerified(name)
 	m.say("")
 	return msg, nil
+}
+
+// RemoveAll deletes every FH user, with their keys and verification entries,
+// after asking twice. The SSH accounts on the servers are not touched.
+func (m *Manager) RemoveAll(ctx pkgman.Context_Context) (string, error) {
+	uc, err := m.Store.Load()
+	if err != nil {
+		return "", err
+	}
+	if len(uc.Accounts) == 0 {
+		return "", models.NewAppError("userman.no_accounts", nil)
+	}
+	names := accountNames(uc)
+	m.say("FH users: "+quoteNames(names),
+		"Their SSH accounts on the actual servers are not touched.")
+	yes, err := m.Ask.AskYesNo(ctx, "Remove all of these FH users and their stored logins? (y/n)")
+	if err != nil {
+		return "", err
+	}
+	if yes {
+		if yes, err = m.Ask.AskYesNo(ctx, "Are you sure? This cannot be undone. (y/n)"); err != nil {
+			return "", err
+		}
+	}
+	if !yes {
+		m.say("")
+		return "Kept all FH users.", nil
+	}
+
+	uc.Accounts = map[string]Account{}
+	uc.Settings.DefaultAccount = ""
+	if err := m.Store.Save(uc); err != nil {
+		return "", err
+	}
+	for _, name := range names {
+		m.Store.removePending(name)
+		if err := m.Store.RemoveKey(name); err != nil {
+			return "", err
+		}
+		m.forgetVerified(name)
+	}
+	m.say("")
+	return "Removed all FH users: " + quoteNames(names) + ". Set one up with: fh init", nil
 }
 
 func (m *Manager) askDefault(ctx pkgman.Context_Context, uc *UserConf) (string, error) {

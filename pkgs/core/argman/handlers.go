@@ -29,14 +29,15 @@ var handlers = map[string]Handler{
 	"help":    runHelp,
 	"version": runVersion,
 
-	"init":          users(func(in HandlerInput) (string, error) { return in.Users.Init(in.Ctx) }),
-	"init-shortcut": shortcut,
-	"user-add":      users(func(in HandlerInput) (string, error) { return in.Users.Add(in.Ctx, in.Value) }),
-	"user-update":   users(func(in HandlerInput) (string, error) { return in.Users.Update(in.Ctx, in.Value) }),
-	"user-reset":    users(func(in HandlerInput) (string, error) { return in.Users.Reset(in.Ctx, in.Value) }),
-	"user-remove":   users(func(in HandlerInput) (string, error) { return in.Users.Remove(in.Ctx, in.Value) }),
-	"user-list":     users(func(in HandlerInput) (string, error) { return in.Users.List() }),
-	"user-default":  users(func(in HandlerInput) (string, error) { return in.Users.SetDefault(in.Value) }),
+	"init":            users(func(in HandlerInput) (string, error) { return in.Users.Init(in.Ctx) }),
+	"init-shortcut":   shortcut,
+	"user-add":        users(func(in HandlerInput) (string, error) { return in.Users.Add(in.Ctx, in.Value) }),
+	"user-update":     users(func(in HandlerInput) (string, error) { return in.Users.Update(in.Ctx, in.Value) }),
+	"user-reset":      users(func(in HandlerInput) (string, error) { return in.Users.Reset(in.Ctx, in.Value) }),
+	"user-remove":     users(func(in HandlerInput) (string, error) { return in.Users.Remove(in.Ctx, in.Value) }),
+	"user-remove-all": users(func(in HandlerInput) (string, error) { return in.Users.RemoveAll(in.Ctx) }),
+	"user-list":       users(func(in HandlerInput) (string, error) { return in.Users.List() }),
+	"user-default":    users(func(in HandlerInput) (string, error) { return in.Users.SetDefault(in.Value) }),
 }
 
 // users wraps an account command: it needs a usable user.conf.

@@ -40,8 +40,9 @@ var internalCmds = []InternalCmd{
 	{Name: "user-update", Args: ArgOptional,
 		Help: "Update an FH user (default is used if no name given)"},
 	{Name: "user-reset", Args: ArgOptional,
-		Help: "Reset an FH user with new key and login (default is used if no name given)"},
+		Help: "Reset an FH user with new key and secrets (default is used if no name given)"},
 	{Name: "user-remove", Args: ArgRequired, Help: "Remove an FH user (only from fetchhost, not the servers)"},
+	{Name: "user-remove-all", Help: "Remove all FH users (only from fetchhost, not the servers)"},
 	{Name: "user-list", Help: "List FH users and their SSH accounts"},
 	{Name: "user-default", Args: ArgRequired, Help: "Set the default FH user"},
 
