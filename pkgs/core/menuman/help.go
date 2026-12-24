@@ -97,7 +97,7 @@ func internalSection(internal []InternalEntry) dbman.HelpSection {
 	return sec
 }
 
-// listView is "help": the usage block and one line per section.
+// listView is "help": the help lines, the examples and one line per section.
 func listView(sections []dbman.HelpSection, in HelpInput) string {
 	rows := make([][2]string, 0, len(sections))
 	for _, s := range sections {
@@ -108,7 +108,7 @@ func listView(sections []dbman.HelpSection, in HelpInput) string {
 	return withDBError(text, in)
 }
 
-// allView is "help all": the usage block and every section with its commands.
+// allView is "help all": the help lines, the examples and every section with its commands.
 func allView(sections []dbman.HelpSection, in HelpInput) string {
 	text := title("help", true) + "\n\n" + render("help_top", struct{ Heading string }{"All Sections & Commands:"}) +
 		"\n\n" + sectionBlocks(sections)

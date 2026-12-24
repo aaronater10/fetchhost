@@ -100,6 +100,9 @@ func runInternal(ctx pkgman.Context_Context, env *boot.Env, users *userman.Manag
 		}
 		return errman.Report(err)
 	}
+	if cmd.Name == "help" && env.NeedsSetup {
+		text = menuman.NoFHUsers() + "\n\n" + text
+	}
 	return printSegments([]models.OutputSegment{{Text: text + "\n", Stream: models.StreamStdout}})
 }
 

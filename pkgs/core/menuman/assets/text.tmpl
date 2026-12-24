@@ -18,8 +18,8 @@ Example command usage:
 {{- end}}
 
 {{define "usage" -}}
-run "fh help" for more info
-run "fh help all" for all commands & sections
+run "fh help" for usage and the list of command sections
+run "fh help all" to show every section and its commands
 
 {{template "examples"}}
 {{- end}}
@@ -47,13 +47,19 @@ DB: {{if .DB}}{{.DB}}{{else}}not loaded{{end}}
 fetchhost: {{.Names}} command{{if .Plural}}s{{end}}
 {{- end}}
 
+{{define "help_lines"}}  fh help <Section>              Show help for every command in that section
+  fh help <Section>,<Section>    Show help for multiple sections
+  fh help <command>              Show help for one command
+  fh help <command>,<command>    Show help for multiple commands
+  fh help all                    Show help for all sections and commands
+{{- end}}
+
 {{define "help_top" -}}
+{{template "help_lines"}}
+
 {{template "examples"}}
 
-Type "fh help" for more info, or "fh help all" for all commands & sections
-
-Section help:  fh help <Section>
-Command help:  fh help <command>
+------------------------------------------------------------------------
 
 {{.Heading}}
 {{- end}}
