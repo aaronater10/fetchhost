@@ -338,6 +338,14 @@
         "title": "Account key damaged",
         "msg": ["The key file for \"{account}\" is damaged. Run \"fh user-reset {account}\" to make a new key and enter the login again"]
     },
+    "userman.key_open": {
+        "title": "Account key not protected",
+        "msg": ["The key file for \"{account}\" can be read or changed by other users (mode {mode}), so it is not used. Fix it with: chmod 400 {path}"]
+    },
+    "userman.key_owner": {
+        "title": "Account key not yours",
+        "msg": ["The key file for \"{account}\" belongs to another user, so it is not used. Remove {path}, then run \"fh user-reset {account}\" to make a new key and enter the login again"]
+    },
     "userman.key_remove": {
         "title": "Could not remove key",
         "msg": ["Could not remove the key file for \"{account}\""]

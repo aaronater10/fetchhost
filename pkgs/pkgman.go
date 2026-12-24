@@ -226,6 +226,7 @@ var (
 	OS_Executable  = os.Executable
 	OS_Exit        = os.Exit
 	OS_Getenv      = os.Getenv
+	OS_Getuid      = os.Getuid
 	OS_Open        = os.Open
 	OS_Lstat       = os.Lstat
 	OS_Mkdir       = os.Mkdir
@@ -351,6 +352,8 @@ type (
 var (
 	Syscall_Access = syscall.Access
 )
+
+type Syscall_Stat_t = syscall.Stat_t
 
 const (
 	Syscall_ECONNREFUSED = syscall.ECONNREFUSED

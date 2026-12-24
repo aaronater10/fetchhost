@@ -27,8 +27,9 @@ func makeDirs(env *Env) (bool, *models.AppError) {
 }
 
 // sweepModes keeps the user folder private. Folders are set to the dir mode.
-// Files only ever lose bits: no more than the file mode, or the key mode for
-// files in keys/. Links are skipped.
+// Files only ever lose bits, up to the file mode. Links are skipped, and so
+// are files in keys/: a loose key is refused when it is loaded, like ssh does,
+// so the user learns it was exposed.
 func sweepModes(env *Env) *models.AppError {
 	root, err := pkgman.Path_filepath_EvalSymlinks(env.UserDir)
 	if err != nil {
@@ -57,11 +58,10 @@ func sweepModes(env *Env) *models.AppError {
 		case d.IsDir():
 			want = env.Modes.Dir
 		case info.Mode().IsRegular():
-			limit := env.Modes.File
 			if pkgman.Path_filepath_Dir(path) == keysDir {
-				limit = env.Modes.Key
+				return nil
 			}
-			want = perm & limit
+			want = perm & env.Modes.File
 		default:
 			return nil
 		}

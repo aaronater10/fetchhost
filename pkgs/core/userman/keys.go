@@ -59,7 +59,8 @@ func (st Store) SaveKey(account string, key models.Secret, replace bool) error {
 }
 
 // LoadKey reads account's key. A file that is not exactly the key size, or is
-// not a plain file, is damaged.
+// not a plain file, is damaged. Like ssh with private keys, a key file that
+// is not yours or that other users can read or change is not used.
 func (st Store) LoadKey(account string) (models.Secret, error) {
 	if err := checkName(account); err != nil {
 		return models.Secret{}, err
@@ -74,6 +75,9 @@ func (st Store) LoadKey(account string) (models.Secret, error) {
 	}
 	if !info.Mode().IsRegular() || info.Size() != keyLen {
 		return models.Secret{}, models.NewAppError("userman.key_damaged", nil).With("account", account)
+	}
+	if err := keyFileSafe(account, path, info); err != nil {
+		return models.Secret{}, err
 	}
 	b, err := pkgman.OS_ReadFile(path)
 	if err != nil {
@@ -211,12 +215,33 @@ func (st Store) keyFor(account string, a Account) (models.Secret, error) {
 }
 
 func (st Store) loadPending(account string) (models.Secret, error) {
-	b, err := pkgman.OS_ReadFile(st.pendingPath(account))
+	path := st.pendingPath(account)
+	info, err := pkgman.OS_Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() != keyLen {
+		return models.Secret{}, models.NewAppError("userman.key_damaged", nil).With("account", account)
+	}
+	if err := keyFileSafe(account, path, info); err != nil {
+		return models.Secret{}, err
+	}
+	b, err := pkgman.OS_ReadFile(path)
 	if err != nil || len(b) != keyLen {
 		clear(b)
 		return models.Secret{}, models.NewAppError("userman.key_damaged", nil).With("account", account)
 	}
 	return models.NewSecret(b), nil
+}
+
+// keyFileSafe refuses a key file owned by another user, or one with any
+// group or other permission bit set.
+func keyFileSafe(account, path string, info pkgman.IO_fs_FileInfo) error {
+	if sys, ok := info.Sys().(*pkgman.Syscall_Stat_t); ok && int(sys.Uid) != pkgman.OS_Getuid() {
+		return models.NewAppError("userman.key_owner", nil).With("account", account).With("path", path)
+	}
+	if perm := info.Mode().Perm(); perm&0o077 != 0 {
+		return models.NewAppError("userman.key_open", nil).With("account", account).
+			With("path", path).With("mode", pkgman.Fmt_Sprintf("%04o", uint32(perm)))
+	}
+	return nil
 }
 
 // anySecret returns one stored secret, to test a key with.
