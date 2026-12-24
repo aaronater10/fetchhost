@@ -283,6 +283,8 @@ const (
 )
 
 // runtime
+const Runtime_GOOS = runtime.GOOS
+
 var (
 	Runtime_Caller        = runtime.Caller
 	Runtime_Callers       = runtime.Callers

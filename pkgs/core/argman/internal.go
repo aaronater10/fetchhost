@@ -34,6 +34,7 @@ var internalCmds = []InternalCmd{
 	{Name: "version-rollback", Help: "Switch to the previous app version"},
 	{Name: "version-switch", Args: ArgRequired, Help: "Switch to a given app version"},
 	{Name: "init", Help: "Run first-time setup"},
+	{Name: "init-shortcut", Help: "Add or verify the \"fh\" command shortcut"},
 
 	{Name: "user-add", Args: ArgRequired, Help: "Add an FH user (tied to one SSH account)"},
 	{Name: "user-update", Args: ArgOptional,

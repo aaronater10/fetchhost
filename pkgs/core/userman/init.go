@@ -216,31 +216,44 @@ func (m *Manager) askToggle(ctx pkgman.Context_Context, question string, current
 }
 
 ////////////////////////////////////////////////////////////////////
-// The fh link
+// The fh shortcut
 
-// offerLink offers to make fh, a link to this program, in a folder inside
-// the home folder that is on PATH. It never touches other folders and never
-// replaces an fh that is not a link to a fetchhost program.
+// Shortcut makes or checks the fh shortcut, as the last step of init does.
+func (m *Manager) Shortcut(ctx pkgman.Context_Context) (string, error) {
+	return m.offerLink(ctx)
+}
+
+// offerLink offers to make the fh shortcut, a link to this program, in
+// ~/.local/bin or ~/bin, whichever is on PATH first in that order. Other
+// folders on PATH often belong to a tool (nvm, go, cargo) and are never used.
+// It never replaces an fh that is not a link to a fetchhost program.
 func (m *Manager) offerLink(ctx pkgman.Context_Context) (string, error) {
 	exe, err := pkgman.OS_Executable()
 	if err == nil {
 		exe, err = pkgman.Path_filepath_EvalSymlinks(exe)
 	}
 	if err != nil {
-		return "Could not find this program's path, so the short name fh was not made.", nil
+		return "Could not find this program's path, so the \"fh\" command shortcut was not made.", nil
 	}
 	if pkgman.Strings_Contains(exe, pkgman.Path_filepath_SeparatorString+"go-build") {
-		return "This is a temporary build, so the short name fh was not made. Build the program, then run its init, or make the link yourself: ln -s <path to fetchhost> ~/.local/bin/fh", nil
+		return "This is a temporary build, so the \"fh\" command shortcut was not made. Build the program, then run its init-shortcut, or make it yourself: ln -s <path to fetchhost> ~/.local/bin/fh", nil
 	}
 
 	home, err := pkgman.OS_UserHomeDir()
 	if err != nil {
-		return "Could not find your home folder, so the short name fh was not made.", nil
+		return "Could not find your home folder, so the \"fh\" command shortcut was not made.", nil
 	}
-	var place string
+	onPath := map[string]bool{}
 	for _, dir := range pkgman.Path_filepath_SplitList(pkgman.OS_Getenv("PATH")) {
-		dir = expandHome(dir)
-		if !pkgman.Path_filepath_IsAbs(dir) || !isUnder(dir, home) || !writableDir(dir) {
+		onPath[pkgman.Path_filepath_Clean(expandHome(dir))] = true
+	}
+	var place, taken string
+	for _, dir := range shortcutDirs(home) {
+		if !onPath[dir] {
+			continue
+		}
+		// On PATH but not made yet: making it is enough for fh to work.
+		if err := pkgman.OS_MkdirAll(dir, shortcutDirMode); err != nil || !writableDir(dir) {
 			continue
 		}
 		link := pkgman.Path_filepath_Join(dir, "fh")
@@ -249,35 +262,67 @@ func (m *Manager) offerLink(ctx pkgman.Context_Context) (string, error) {
 			place = link // free
 			break
 		}
-		if info.Mode()&pkgman.IO_fs_ModeSymlink == 0 {
-			continue // someone else's fh
+		if info.Mode()&pkgman.IO_fs_ModeSymlink != 0 {
+			target, err := pkgman.Path_filepath_EvalSymlinks(link)
+			if err == nil && target == exe {
+				return "The \"fh\" command shortcut is already created and points at: \"" + link + "\" -> \"" + target + "\"", nil
+			}
+			dest, _ := pkgman.OS_Readlink(link)
+			if pkgman.Path_filepath_Base(dest) == "fetchhost" {
+				place = link // an older fetchhost link
+				break
+			}
 		}
-		target, err := pkgman.Path_filepath_EvalSymlinks(link)
-		if err == nil && target == exe {
-			return "The short name fh already points at this program (" + link + ").", nil
-		}
-		dest, _ := pkgman.OS_Readlink(link)
-		if pkgman.Path_filepath_Base(dest) == "fetchhost" {
-			place = link // an older fetchhost link
-			break
-		}
+		taken = link // someone else's fh
 	}
 	if place == "" {
-		return "No folder on your PATH inside your home folder can take the short name fh. " +
-			"To add one, create ~/.local/bin, add it to your PATH, and run \"fetchhost init\" again.", nil
+		if taken != "" {
+			return "No \"fh\" command shortcut made: \"" + taken + "\" is another program. Remove or rename it, then run init-shortcut again.", nil
+		}
+		return noShortcutDir(), nil
 	}
 
-	yes, err := m.Ask.AskYesNo(ctx, "Make the short name fh as "+place+", pointing at "+exe+"? (y/n)")
+	yes, err := m.Ask.AskYesNo(ctx, "Make \"fh\" command shortcut at "+place+", pointing at "+exe+"? (y/n)")
 	if err != nil {
 		return "", err
 	}
 	if !yes {
-		return "Did not make the short name fh.", nil
+		return "Did not make the \"fh\" command shortcut.", nil
 	}
 	if err := tools.ReplaceSymlink(place, exe); err != nil {
 		return "", err
 	}
-	return "Made the short name fh: " + place + " -> " + exe + ".", nil
+	return "Made \"fh\" command shortcut: \"" + place + "\" -> \"" + exe + "\"\n" +
+		"If \"fh\" is not found in this terminal, run \"hash -r\", open a new terminal, or log out and back in.", nil
+}
+
+// shortcutDirMode is used when ~/.local/bin or ~/bin is on PATH but missing.
+const shortcutDirMode = 0o700
+
+// shortcutDirs are the folders the shortcut may go in, best first.
+func shortcutDirs(home string) []string {
+	return []string{
+		pkgman.Path_filepath_Join(home, ".local", "bin"),
+		pkgman.Path_filepath_Join(home, "bin"),
+	}
+}
+
+// noShortcutDir says how to put ~/.local/bin on PATH, in the startup file of
+// the user's shell.
+func noShortcutDir() string {
+	file := "~/.profile"
+	switch pkgman.Path_filepath_Base(pkgman.OS_Getenv("SHELL")) {
+	case "zsh":
+		file = "~/.zshrc"
+	case "bash":
+		file = "~/.bashrc"
+		if pkgman.Runtime_GOOS == "darwin" {
+			file = "~/.bash_profile"
+		}
+	}
+	return "No \"fh\" command shortcut made: ~/.local/bin is not on your PATH. Run these, open a new terminal, and run init-shortcut again:\n" +
+		"  mkdir -p ~/.local/bin\n" +
+		"  echo 'export PATH=\"$HOME/.local/bin:$PATH\"' >> " + file
 }
 
 // writeOK asks access() whether a file can be written.
@@ -289,12 +334,6 @@ func semverOf(v string) string {
 		return v
 	}
 	return "v" + v
-}
-
-// isUnder reports whether path is dir or inside it.
-func isUnder(path, dir string) bool {
-	rel, err := pkgman.Path_filepath_Rel(dir, path)
-	return err == nil && rel != ".." && !pkgman.Strings_HasPrefix(rel, ".."+pkgman.Path_filepath_SeparatorString)
 }
 
 // writableDir reports whether dir is a folder this user can add files to.

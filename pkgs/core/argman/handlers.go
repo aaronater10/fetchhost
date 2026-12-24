@@ -29,13 +29,14 @@ var handlers = map[string]Handler{
 	"help":    runHelp,
 	"version": runVersion,
 
-	"init":         users(func(in HandlerInput) (string, error) { return in.Users.Init(in.Ctx) }),
-	"user-add":     users(func(in HandlerInput) (string, error) { return in.Users.Add(in.Ctx, in.Value) }),
-	"user-update":  users(func(in HandlerInput) (string, error) { return in.Users.Update(in.Ctx, in.Value) }),
-	"user-reset":   users(func(in HandlerInput) (string, error) { return in.Users.Reset(in.Ctx, in.Value) }),
-	"user-remove":  users(func(in HandlerInput) (string, error) { return in.Users.Remove(in.Ctx, in.Value) }),
-	"user-list":    users(func(in HandlerInput) (string, error) { return in.Users.List() }),
-	"user-default": users(func(in HandlerInput) (string, error) { return in.Users.SetDefault(in.Value) }),
+	"init":          users(func(in HandlerInput) (string, error) { return in.Users.Init(in.Ctx) }),
+	"init-shortcut": shortcut,
+	"user-add":      users(func(in HandlerInput) (string, error) { return in.Users.Add(in.Ctx, in.Value) }),
+	"user-update":   users(func(in HandlerInput) (string, error) { return in.Users.Update(in.Ctx, in.Value) }),
+	"user-reset":    users(func(in HandlerInput) (string, error) { return in.Users.Reset(in.Ctx, in.Value) }),
+	"user-remove":   users(func(in HandlerInput) (string, error) { return in.Users.Remove(in.Ctx, in.Value) }),
+	"user-list":     users(func(in HandlerInput) (string, error) { return in.Users.List() }),
+	"user-default":  users(func(in HandlerInput) (string, error) { return in.Users.SetDefault(in.Value) }),
 }
 
 // users wraps an account command: it needs a usable user.conf.
@@ -50,6 +51,16 @@ func users(run func(in HandlerInput) (string, error)) Handler {
 		}
 		return text, nil
 	}
+}
+
+// shortcut makes or checks the fh shortcut. It does not need user.conf, so it
+// works even when that file has a problem.
+func shortcut(in HandlerInput) (string, *models.AppError) {
+	text, err := in.Users.Shortcut(in.Ctx)
+	if err != nil {
+		return "", asAppError(err)
+	}
+	return text, nil
 }
 
 func asAppError(err error) *models.AppError {
