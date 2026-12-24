@@ -503,7 +503,7 @@ func (m *Manager) List() (string, error) {
 	}
 	var b pkgman.Strings_Builder
 	w := pkgman.Text_tabwriter_NewWriter(&b, 0, 0, 3, ' ', 0)
-	pkgman.Fmt_Fprintln(w, "ACCOUNT\tUSER\tSIGN-IN\tSTORED\tKEY AGE")
+	pkgman.Fmt_Fprintln(w, "FH-USER\tSSH-ACCOUNT\tSIGN-IN MODE\tSTORED\tKEY AGE")
 	for _, name := range accountNames(uc) {
 		a := uc.Accounts[name]
 		label := name
