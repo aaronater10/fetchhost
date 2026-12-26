@@ -15,6 +15,7 @@ type Conf struct {
 	Security  ConfSecurity        `json:"security"`
 	Output    ConfOutput          `json:"output"`
 	Skeletons ConfSkeletons       `json:"skeletons"`
+	Updates   ConfUpdates         `json:"updates"`
 	Tests     map[string]ConfTest `json:"tests"` // test host name -> what it answers
 }
 
@@ -124,6 +125,17 @@ type ConfOutput struct {
 	JSONIndent        int      `json:"json_indent"`
 	CSVInitialColumns []string `json:"csv_initial_columns"`
 	FormatsEnabled    []string `json:"formats_enabled"`
+}
+
+// ConfUpdates says where updates come from.
+type ConfUpdates struct {
+	DB ConfDBRepo `json:"db"`
+}
+
+// ConfDBRepo is the public DB repo: an HTTPS clone URL and its mainline branch.
+type ConfDBRepo struct {
+	RepoURL string `json:"repo_url"`
+	Branch  string `json:"branch"`
 }
 
 type ConfSkeletons struct {

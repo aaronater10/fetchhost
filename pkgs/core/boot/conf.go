@@ -59,6 +59,8 @@ func checkConf(c *models.Conf) string {
 		{"general.dirs.db_dir", g.Dirs.DBDir},
 		{"conman.known_hosts", c.Conman.KnownHosts},
 		{"errman.debug_env", c.Errman.DebugEnv},
+		{"updates.db.repo_url", c.Updates.DB.RepoURL},
+		{"updates.db.branch", c.Updates.DB.Branch},
 	}
 	for _, r := range required {
 		if pkgman.Strings_TrimSpace(r.val) == "" {
@@ -127,6 +129,13 @@ func checkConf(c *models.Conf) string {
 		}
 	}
 
+	if bad := checkRepoURL(c.Updates.DB.RepoURL); bad != "" {
+		return "updates.db.repo_url " + bad
+	}
+	if bad := checkBranch(c.Updates.DB.Branch); bad != "" {
+		return "updates.db.branch " + bad
+	}
+
 	for name, t := range c.Tests {
 		switch t.Fail {
 		case "", models.TestFailTimeout, models.TestFailUnreachable:
@@ -136,6 +145,34 @@ func checkConf(c *models.Conf) string {
 		if t.DelaySec < 0 {
 			return "tests." + name + ".delay_sec must be 0 or more"
 		}
+	}
+	return ""
+}
+
+// checkRepoURL returns what is wrong with a DB repo URL, or "". Only a plain
+// HTTPS URL is allowed: no login in it, no query and no fragment.
+func checkRepoURL(raw string) string {
+	u, err := pkgman.Net_url_Parse(raw)
+	switch {
+	case err != nil:
+		return "is not a valid URL"
+	case u.Scheme != "https":
+		return "must start with https://"
+	case u.Host == "" || u.Path == "" || u.Path == "/":
+		return "needs a host and a repo path"
+	case u.User != nil:
+		return "must not hold a user name or password"
+	case u.RawQuery != "" || u.Fragment != "":
+		return "must not have a query or fragment"
+	}
+	return ""
+}
+
+// checkBranch returns what is wrong with a branch name, or "".
+func checkBranch(name string) string {
+	if pkgman.Strings_ContainsAny(name, " \t~^:?*[\\") || pkgman.Strings_Contains(name, "..") ||
+		pkgman.Strings_HasPrefix(name, "-") || pkgman.Strings_HasPrefix(name, "/") || pkgman.Strings_HasSuffix(name, "/") {
+		return "is not a valid branch name"
 	}
 	return ""
 }
