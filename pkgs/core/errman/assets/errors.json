@@ -239,6 +239,134 @@
         ]
     },
 
+    "dbman.integrity_record_missing": {
+        "title": "Database not verified",
+        "msg": [
+            "There is no signed record of the managed database in \"{dir}\", so the database was not loaded. ",
+            "Run \"fh db-update\", or \"fh db-switch <tag>\" to restore it"
+        ]
+    },
+    "dbman.integrity_record_bad": {
+        "title": "Database check failed",
+        "msg": [
+            "The signed record of the managed database in \"{dir}\" is not valid, so the database was not loaded. ",
+            "Run \"fh db-update\", or \"fh db-switch <tag>\" to restore it"
+        ]
+    },
+
+    "tools.signature_bad": {
+        "title": "Bad signature",
+        "msg": ["The signature does not match any trusted key"]
+    },
+
+    "gitman.download_failed": {
+        "title": "Database not downloaded",
+        "msg": [
+            "The database could not be downloaded from {url}: {reason}. ",
+            "Run again when you are online. Internal commands still work"
+        ]
+    },
+    "gitman.fetch_failed": {
+        "title": "Could not check for updates",
+        "msg": [
+            "Could not reach the database repo at {url}: {reason}. ",
+            "The current database was kept. Run again when you are online"
+        ]
+    },
+    "gitman.no_db": {
+        "title": "No database yet",
+        "msg": ["There is no database in \"{dir}\" yet. Run \"fh db-update\" to download it"]
+    },
+    "gitman.not_clone": {
+        "title": "Database folder problem",
+        "msg": [
+            "\"{dir}\" is not a git clone of the database repo. ",
+            "Move it away, then run \"fh db-update\" to download a fresh copy"
+        ]
+    },
+    "gitman.wrong_origin": {
+        "title": "Not the official database",
+        "msg": [
+            "\"{dir}\" was not cloned from the official database repo ({url}), so fetchhost will not change it. ",
+            "Move it away, then run \"fh db-update\" to download a fresh copy"
+        ]
+    },
+    "gitman.no_mainline": {
+        "title": "Database repo problem",
+        "msg": ["The database repo has no \"{branch}\" branch. Run \"fh db-update\""]
+    },
+    "gitman.repo_error": {
+        "title": "Database repo problem",
+        "msg": ["The database repo could not be read. Run \"fh db-update\", or move the db folder away and run it again"]
+    },
+    "gitman.rev_not_found": {
+        "title": "Version not found",
+        "msg": [
+            "No database release tag or commit \"{rev}\" was found. ",
+            "Use a tag such as v1.2.0 or a commit hash (4 characters or more). Run \"fh db-list\" to see the tags"
+        ]
+    },
+    "gitman.rev_ambiguous": {
+        "title": "Ambiguous commit",
+        "msg": ["More than one commit starts with \"{rev}\". Type more of the hash"]
+    },
+    "gitman.no_parent": {
+        "title": "Nothing to roll back to",
+        "msg": ["The database is at its first commit ({rev}), so there is no earlier version"]
+    },
+    "gitman.files_missing": {
+        "title": "Database refused",
+        "msg": ["{rev} has no \"{file}\", so it was not applied. The current database was kept"]
+    },
+    "gitman.unsigned": {
+        "title": "Database not signed yet",
+        "msg": [
+            "{rev} is not signed yet, so it was not applied. The current database was kept. ",
+            "A new commit is signed a few minutes after it lands; try again later"
+        ]
+    },
+    "gitman.signature_bad": {
+        "title": "Database refused",
+        "msg": ["{rev} is not signed by the official key, so it was not applied. The current database was kept"]
+    },
+    "gitman.hash_mismatch": {
+        "title": "Database refused",
+        "msg": [
+            "\"{file}\" in {rev} does not match its signed hash, so it was not applied. ",
+            "The current database was kept"
+        ]
+    },
+    "gitman.needs_newer": {
+        "title": "Database needs a newer fetchhost",
+        "msg": [
+            "{rev} needs fetchhost >= {needed} (you have {current}), so it was not applied. The current database was kept. ",
+            "Run \"fh update\" first"
+        ]
+    },
+    "gitman.needs_older": {
+        "title": "Database too old",
+        "msg": [
+            "{rev} is too old for fetchhost {current}, so it was not applied. The current database was kept. ",
+            "Pick a newer one with \"fh db-list\""
+        ]
+    },
+    "gitman.invalid": {
+        "title": "Database refused",
+        "msg": ["{rev} is not a valid database ({reason}), so it was not applied. The current database was kept"]
+    },
+    "gitman.checkout_failed": {
+        "title": "Database not moved",
+        "msg": ["Could not move the database folder to {rev}. Run \"fh db-status\" to check it"]
+    },
+    "gitman.record_failed": {
+        "title": "Database not moved",
+        "msg": ["The signed record could not be saved. {rollback}"]
+    },
+    "gitman.manifest_bad": {
+        "title": "Bad manifest",
+        "msg": ["The database manifest is not valid"]
+    },
+
     "userman.key_file_missing": {
         "title": "SSH key file not found",
         "msg": ["The SSH key file \"{path}\" could not be read. Give the full path to your private key file"]
