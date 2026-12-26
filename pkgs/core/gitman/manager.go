@@ -221,8 +221,11 @@ func (m *Manager) kept(err error) (string, *models.AppError) {
 		}
 		return "", models.NewAppError("errman.internal", err)
 	}
-	return "Kept the current database. Nothing was changed.", nil
+	return KeptText, nil
 }
+
+// KeptText is what a DB move says when the user chose not to go on.
+const KeptText = "Kept the current database. Nothing was changed."
 
 // verify reads rev's files and manifest from git and checks the signature,
 // every hash, each header against this app, and the whole DB. Nothing on
