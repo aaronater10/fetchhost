@@ -5,6 +5,7 @@ import (
 	"fetchhost/pkgs/core/dbman"
 	"fetchhost/pkgs/core/errman"
 	"fetchhost/pkgs/core/gitman"
+	"fetchhost/pkgs/core/installman"
 	"fetchhost/pkgs/core/menuman"
 	"fetchhost/pkgs/core/models"
 	"fetchhost/pkgs/core/userman"
@@ -22,6 +23,14 @@ type HandlerInput struct {
 	UsersErr error // user.conf could not be used
 
 	DBRepo *gitman.Manager // the DB commands; they do not need the DB to load
+
+	// App version commands.
+	Apps           *installman.Manager
+	DBRepoFor      func(appVersion string) *gitman.Manager // DB checks against another app version
+	ConfirmUpdates bool                                    // ask app or DB before update and version-*
+	KeepPrevious   int                                     // older versions kept after an upgrade
+	Ask            models.Prompter
+	Out            pkgman.IO_Writer // progress lines
 }
 
 // Handler runs an internal command and returns the text to print.
@@ -41,6 +50,12 @@ var handlers = map[string]Handler{
 	"user-remove-all": users(func(in HandlerInput) (string, error) { return in.Users.RemoveAll(in.Ctx) }),
 	"user-list":       users(func(in HandlerInput) (string, error) { return in.Users.List() }),
 	"user-default":    users(func(in HandlerInput) (string, error) { return in.Users.SetDefault(in.Value) }),
+
+	"update":           appCmd(moveUpdate),
+	"version-latest":   appCmd(moveLatest),
+	"version-rollback": appCmd(moveRollback),
+	"version-switch":   appCmd(moveSwitch),
+	"version-list":     runVersionList,
 
 	"db-update":   dbCmd(func(in HandlerInput) (string, *models.AppError) { return in.DBRepo.Update(in.Ctx) }),
 	"db-rollback": dbCmd(func(in HandlerInput) (string, *models.AppError) { return in.DBRepo.Rollback(in.Ctx) }),

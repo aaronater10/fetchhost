@@ -15,6 +15,7 @@ import (
 	"fetchhost/pkgs/core/dbman"
 	"fetchhost/pkgs/core/errman"
 	"fetchhost/pkgs/core/gitman"
+	"fetchhost/pkgs/core/installman"
 	"fetchhost/pkgs/core/jobman"
 	"fetchhost/pkgs/core/menuman"
 	"fetchhost/pkgs/core/models"
@@ -35,6 +36,11 @@ func main() {
 
 // run does the whole run and returns the exit code.
 func run() int {
+	// The install check of a new version runs only this, before anything else.
+	if len(pkgman.OS_Args) == 2 && pkgman.OS_Args[1] == "version" && pkgman.OS_Getenv(installman.VersionCheckEnv) == "1" {
+		pkgman.Fmt_Println("fetchhost: " + version)
+		return models.ExitOK
+	}
 	defer errman.Close()
 
 	env, err := boot.Init(boot.Options{
@@ -42,7 +48,7 @@ func run() int {
 		AppVersion: version,
 		DevRoot:    sourceDir(),
 		EnsureDB: func(env *boot.Env) *models.AppError {
-			return dbManager(env).Install(pkgman.Context_Background())
+			return dbManager(env, env.AppVersion).Install(pkgman.Context_Background())
 		},
 	})
 	if err != nil {
@@ -102,11 +108,21 @@ func runInternal(ctx pkgman.Context_Context, env *boot.Env, users *userman.Manag
 	text, err := handler(argman.HandlerInput{
 		Value: value, DB: db, DBError: dbErr, AppVersion: env.AppVersion,
 		Ctx: ctx, Users: users, UsersErr: env.UserConfErr,
-		DBRepo: dbManager(env),
+		DBRepo:         dbManager(env, env.AppVersion),
+		Apps:           appManager(env),
+		DBRepoFor:      func(v string) *gitman.Manager { return dbManager(env, v) },
+		ConfirmUpdates: env.Conf.User.ConfirmUpdates,
+		KeepPrevious:   env.Conf.Updates.KeepPrevious,
+		Ask:            tools.Terminal{},
+		Out:            pkgman.OS_Stderr,
 	})
 	if err != nil {
 		if ctx.Err() != nil {
 			return interrupted()
+		}
+		if argman.PlainErrors[err.ID] {
+			pkgman.Fmt_Fprintln(pkgman.OS_Stderr, errman.Text(err))
+			return models.ExitError
 		}
 		return errman.Report(err)
 	}
@@ -282,6 +298,11 @@ func loadDB(env *boot.Env) (*dbman.DB, *models.AppError) {
 }
 
 func dbOptions(env *boot.Env) dbman.Options {
+	return dbOptionsFor(env, env.AppVersion)
+}
+
+// dbOptionsFor are the DB load options as an app of appVersion would use them.
+func dbOptionsFor(env *boot.Env, appVersion string) dbman.Options {
 	general := env.Conf.General
 	return dbman.Options{
 		DBDir:      env.DBDir,
@@ -289,24 +310,25 @@ func dbOptions(env *boot.Env) dbman.Options {
 		LoadCustom: false,
 		Files:      general.Files,
 		Platform:   general.DefaultOS,
-		AppVersion: env.AppVersion,
+		AppVersion: appVersion,
 		Schema:     general.SupportedDBSchema,
 		Internal:   argman.ReservedNames(),
 	}
 }
 
-// dbManager sets up the DB commands. The checks they run on a DB version come
-// from dbman, passed in so gitman does not depend on it.
-func dbManager(env *boot.Env) *gitman.Manager {
+// dbManager sets up the DB commands, checking DB versions against an app of
+// appVersion. The checks come from dbman, passed in so gitman does not depend
+// on it.
+func dbManager(env *boot.Env, appVersion string) *gitman.Manager {
 	files := env.Conf.General.Files
 	managed := dbman.ManagedNames(files)
-	opts := dbOptions(env)
+	opts := dbOptionsFor(env, appVersion)
 	return &gitman.Manager{
 		Repo:        gitman.NewRepo(env.DBDir, env.DBRepoURL, env.DBBranch, managed),
 		DBDir:       env.DBDir,
 		Managed:     managed,
 		Keys:        tools.DBPublicKeys,
-		AppVersion:  env.AppVersion,
+		AppVersion:  appVersion,
 		Schema:      env.Conf.General.SupportedDBSchema,
 		StateDir:    env.StateDir,
 		DirMode:     env.Modes.Dir,
@@ -320,6 +342,29 @@ func dbManager(env *boot.Env) *gitman.Manager {
 		},
 		Ask: tools.Terminal{},
 		Out: pkgman.OS_Stderr,
+	}
+}
+
+// appManager sets up the app version commands. A development run gets no
+// install root unless it points at a test one, and may read local test
+// releases in place of GitHub.
+func appManager(env *boot.Env) *installman.Manager {
+	u := env.Conf.Updates
+	var source models.ReleaseSource = installman.NewGitHub(u.APIBase, u.AppRepo, env.AppVersion,
+		pkgman.Time_Duration(u.ConnectTimeoutSec)*pkgman.Time_Second, pkgman.Time_Duration(u.HTTPTimeoutSec)*pkgman.Time_Second)
+	if env.ReleasesDir != "" {
+		source = installman.LocalReleases{Dir: env.ReleasesDir}
+	}
+	return &installman.Manager{
+		Root:        env.AppRoot,
+		Running:     env.AppVersion,
+		Source:      source,
+		Keys:        tools.AppPublicKeys,
+		GOOS:        pkgman.Runtime_GOOS,
+		GOARCH:      pkgman.Runtime_GOARCH,
+		MaxDownload: int64(u.MaxDownloadMB) << 20,
+		NavBreak:    env.Conf.General.NavBreakVersions,
+		Out:         pkgman.OS_Stderr,
 	}
 }
 

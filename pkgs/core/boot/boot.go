@@ -28,6 +28,13 @@ const (
 	devDBDirEnv  = "FH_DEV_DB_DIR"  // where its clone goes
 )
 
+// Development overrides for app updates: a fake install root to change and a
+// local folder of signed test releases. They are ignored by an installed copy.
+const (
+	devInstallRootEnv = "FH_DEV_INSTALL_ROOT"
+	devReleasesEnv    = "FH_DEV_RELEASES"
+)
+
 // Modes are the file modes the user folder is kept at.
 type Modes struct {
 	Dir  pkgman.IO_fs_FileMode
@@ -51,6 +58,9 @@ type Env struct {
 	DBBranch      string
 	CheckDBRecord bool             // check the signed record on load: always for an installed copy
 	DBSetupErr    *models.AppError // the DB could not be downloaded at start
+
+	AppRoot     string // install root the app version commands change; "" in a development run
+	ReleasesDir string // local test releases in place of GitHub (development only)
 
 	UserDir      string
 	KeysDir      string
@@ -114,8 +124,9 @@ func Init(opts Options) (*Env, *models.AppError) {
 	// 5. User config and first run.
 	loadUserConf(env)
 
-	// 6. DB folder.
+	// 6. DB folder and app updates.
 	checkDB(env, opts.EnsureDB)
+	setAppUpdates(env)
 
 	errman.Debug("boot done: root=" + env.RootDir + " db=" + env.DBDir + " user=" + env.UserDir)
 	return env, nil
@@ -202,6 +213,23 @@ func setDBRepo(env *Env) {
 	}
 	if dir := pkgman.OS_Getenv(devDBDirEnv); dir != "" && pkgman.Path_filepath_IsAbs(dir) {
 		env.DBDir = pkgman.Path_filepath_Clean(dir)
+	}
+}
+
+// setAppUpdates picks the install root the app version commands change. A
+// development run has none, unless it points at a fake one for testing.
+func setAppUpdates(env *Env) {
+	if env.Installed {
+		env.AppRoot = env.RootDir
+		return
+	}
+	if dir := pkgman.OS_Getenv(devInstallRootEnv); dir != "" && pkgman.Path_filepath_IsAbs(dir) {
+		env.AppRoot = pkgman.Path_filepath_Clean(dir)
+		errman.Debug("development install root " + env.AppRoot)
+	}
+	if dir := pkgman.OS_Getenv(devReleasesEnv); dir != "" && pkgman.Path_filepath_IsAbs(dir) {
+		env.ReleasesDir = pkgman.Path_filepath_Clean(dir)
+		errman.Debug("development releases " + env.ReleasesDir)
 	}
 }
 
