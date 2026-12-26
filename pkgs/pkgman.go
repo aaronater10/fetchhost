@@ -25,6 +25,7 @@ import (
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
 	"embed"
@@ -32,11 +33,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
 	"net"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -56,6 +59,13 @@ import (
 ////////////////////////////////////////////////////////////////////
 // Imports: External
 import (
+	"github.com/go-git/go-git/v5"
+	gitconfig "github.com/go-git/go-git/v5/config"
+	"github.com/go-git/go-git/v5/plumbing"
+	"github.com/go-git/go-git/v5/plumbing/object"
+	"github.com/go-git/go-git/v5/plumbing/transport"
+	gitclient "github.com/go-git/go-git/v5/plumbing/transport/client"
+	gitserver "github.com/go-git/go-git/v5/plumbing/transport/server"
 	"go.yaml.in/yaml/v3"
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
@@ -87,6 +97,7 @@ var (
 	Context_WithCancel  = context.WithCancel
 	Context_WithTimeout = context.WithTimeout
 
+	Context_Canceled         = context.Canceled
 	Context_DeadlineExceeded = context.DeadlineExceeded
 )
 
@@ -113,6 +124,24 @@ type (
 	Embed_FS = embed.FS
 )
 
+// crypto/ed25519
+var (
+	Crypto_ed25519_GenerateKey    = ed25519.GenerateKey
+	Crypto_ed25519_NewKeyFromSeed = ed25519.NewKeyFromSeed
+	Crypto_ed25519_Sign           = ed25519.Sign
+	Crypto_ed25519_Verify         = ed25519.Verify
+)
+
+const (
+	Crypto_ed25519_PublicKeySize = ed25519.PublicKeySize
+	Crypto_ed25519_SignatureSize = ed25519.SignatureSize
+)
+
+type (
+	Crypto_ed25519_PrivateKey = ed25519.PrivateKey
+	Crypto_ed25519_PublicKey  = ed25519.PublicKey
+)
+
 // encoding/base64
 var (
 	Encoding_base64_StdEncoding = base64.StdEncoding
@@ -120,6 +149,7 @@ var (
 
 // encoding/hex
 var (
+	Encoding_hex_DecodeString   = hex.DecodeString
 	Encoding_hex_EncodeToString = hex.EncodeToString
 )
 
@@ -145,6 +175,13 @@ var (
 	Errors_As  = errors.As
 	Errors_Is  = errors.Is
 	Errors_New = errors.New
+)
+
+// flag (development tools only)
+var (
+	Flag_Bool   = flag.Bool
+	Flag_Parse  = flag.Parse
+	Flag_String = flag.String
 )
 
 // fmt
@@ -206,10 +243,11 @@ type (
 	Log_slog_Record  = slog.Record
 )
 
-// net
+// net, net/url
 var (
 	Net_JoinHostPort = net.JoinHostPort
 	Net_ParseIP      = net.ParseIP
+	Net_url_Parse    = url.Parse
 )
 
 type (
@@ -236,6 +274,7 @@ var (
 	OS_ReadFile    = os.ReadFile
 	OS_Readlink    = os.Readlink
 	OS_Remove      = os.Remove
+	OS_RemoveAll   = os.RemoveAll
 	OS_Rename      = os.Rename
 	OS_Stat        = os.Stat
 	OS_Stderr      = os.Stderr
@@ -317,6 +356,7 @@ var (
 // strings
 var (
 	Strings_Contains      = strings.Contains
+	Strings_ContainsAny   = strings.ContainsAny
 	Strings_Count         = strings.Count
 	Strings_Fields        = strings.Fields
 	Strings_HasPrefix     = strings.HasPrefix
@@ -327,6 +367,7 @@ var (
 	Strings_LastIndexByte = strings.LastIndexByte
 	Strings_Repeat        = strings.Repeat
 	Strings_ReplaceAll    = strings.ReplaceAll
+	Strings_Replace       = strings.Replace
 	Strings_Split         = strings.Split
 	Strings_ToLower       = strings.ToLower
 	Strings_ToUpper       = strings.ToUpper
@@ -472,6 +513,57 @@ type (
 	SSH_TerminalModes           = ssh.TerminalModes
 	SSH_knownhosts_KeyError     = knownhosts.KeyError
 	SSH_knownhosts_RevokedError = knownhosts.RevokedError
+)
+
+// github.com/go-git/go-git/v5 (pure Go git, used only for the DB repo)
+var (
+	Git_PlainCloneContext = git.PlainCloneContext
+	Git_PlainInit         = git.PlainInit
+	Git_PlainOpen         = git.PlainOpen
+
+	Git_ErrAlreadyUpToDate = git.NoErrAlreadyUpToDate
+	Git_ErrRemoteNotFound  = git.ErrRemoteNotFound
+
+	Git_plumbing_NewHash                 = plumbing.NewHash
+	Git_plumbing_NewBranchReferenceName  = plumbing.NewBranchReferenceName
+	Git_plumbing_NewRemoteReferenceName  = plumbing.NewRemoteReferenceName
+	Git_plumbing_NewTagReferenceName     = plumbing.NewTagReferenceName
+	Git_plumbing_NewHashReference        = plumbing.NewHashReference
+	Git_plumbing_NewSymbolicReference    = plumbing.NewSymbolicReference
+	Git_plumbing_ErrReferenceNotFound    = plumbing.ErrReferenceNotFound
+	Git_plumbing_ErrObjectNotFound       = plumbing.ErrObjectNotFound
+	Git_object_ErrFileNotFound           = object.ErrFileNotFound
+	Git_transport_ErrRepositoryNotFound  = transport.ErrRepositoryNotFound
+	Git_transport_ErrAuthRequired        = transport.ErrAuthenticationRequired
+	Git_transport_ErrEmptyRemote         = transport.ErrEmptyRemoteRepository
+	Git_transport_client_InstallProtocol = gitclient.InstallProtocol
+	Git_transport_server_DefaultServer   = gitserver.DefaultServer
+)
+
+const (
+	Git_AllTags   = git.AllTags
+	Git_HardReset = git.HardReset
+	Git_HEAD      = plumbing.HEAD
+)
+
+type (
+	Git_Repository       = git.Repository
+	Git_CloneOptions     = git.CloneOptions
+	Git_FetchOptions     = git.FetchOptions
+	Git_CheckoutOptions  = git.CheckoutOptions
+	Git_ResetOptions     = git.ResetOptions
+	Git_AddOptions       = git.AddOptions
+	Git_CommitOptions    = git.CommitOptions
+	Git_CreateTagOptions = git.CreateTagOptions
+
+	Git_config_RefSpec      = gitconfig.RefSpec
+	Git_config_RemoteConfig = gitconfig.RemoteConfig
+
+	Git_plumbing_Hash          = plumbing.Hash
+	Git_plumbing_Reference     = plumbing.Reference
+	Git_plumbing_ReferenceName = plumbing.ReferenceName
+	Git_object_Commit          = object.Commit
+	Git_object_Signature       = object.Signature
 )
 
 // golang.org/x/mod/semver
