@@ -26,3 +26,6 @@ db/
 
 # Log
 *.log
+
+# Dev
+/dev/
