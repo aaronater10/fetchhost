@@ -20,8 +20,10 @@ type = structs
 ////////////////////////////////////////////////////////////////////
 // Imports: Standard Lib
 import (
+	"archive/tar"
 	"bufio"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
@@ -39,8 +41,10 @@ import (
 	"io/fs"
 	"log/slog"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
@@ -76,6 +80,22 @@ import (
 ////////////////////////////////////////////////////////////////////
 // Declarations: Standard Lib
 
+// archive/tar
+var (
+	Archive_tar_NewReader = tar.NewReader
+	Archive_tar_NewWriter = tar.NewWriter
+)
+
+const (
+	Archive_tar_TypeReg     = tar.TypeReg
+	Archive_tar_TypeDir     = tar.TypeDir
+	Archive_tar_TypeSymlink = tar.TypeSymlink
+)
+
+type (
+	Archive_tar_Header = tar.Header
+)
+
 // bufio
 var (
 	Bufio_NewReader = bufio.NewReader
@@ -88,6 +108,12 @@ var (
 
 type (
 	Bytes_Buffer = bytes.Buffer
+)
+
+// compress/gzip
+var (
+	Compress_gzip_NewReader = gzip.NewReader
+	Compress_gzip_NewWriter = gzip.NewWriter
 )
 
 // context
@@ -195,12 +221,14 @@ var (
 
 // io
 var (
-	IO_Copy    = io.Copy
-	IO_EOF     = io.EOF
-	IO_ReadAll = io.ReadAll
+	IO_Copy        = io.Copy
+	IO_EOF         = io.EOF
+	IO_LimitReader = io.LimitReader
+	IO_ReadAll     = io.ReadAll
 )
 
 type (
+	IO_Reader = io.Reader
 	IO_Writer = io.Writer
 )
 
@@ -254,6 +282,29 @@ type (
 	Net_Addr     = net.Addr
 	Net_Dialer   = net.Dialer
 	Net_DNSError = net.DNSError
+	Net_Error    = net.Error
+)
+
+// net/http
+var (
+	Net_http_NewRequestWithContext = http.NewRequestWithContext
+	Net_http_ProxyFromEnvironment  = http.ProxyFromEnvironment
+	Net_http_ErrUseLastResponse    = http.ErrUseLastResponse
+)
+
+const (
+	Net_http_MethodGet             = http.MethodGet
+	Net_http_StatusOK              = http.StatusOK
+	Net_http_StatusForbidden       = http.StatusForbidden
+	Net_http_StatusNotFound        = http.StatusNotFound
+	Net_http_StatusTooManyRequests = http.StatusTooManyRequests
+)
+
+type (
+	Net_http_Client    = http.Client
+	Net_http_Transport = http.Transport
+	Net_http_Request   = http.Request
+	Net_http_Response  = http.Response
 )
 
 // os
@@ -261,6 +312,7 @@ var (
 	OS_Args        = os.Args
 	OS_Chmod       = os.Chmod
 	OS_CreateTemp  = os.CreateTemp
+	OS_MkdirTemp   = os.MkdirTemp
 	OS_Executable  = os.Executable
 	OS_Exit        = os.Exit
 	OS_Getenv      = os.Getenv
@@ -298,6 +350,11 @@ type (
 	OS_File = os.File
 )
 
+// os/exec (runs a freshly installed app once to check it)
+var (
+	OS_exec_CommandContext = exec.CommandContext
+)
+
 // os/signal
 var (
 	OS_signal_NotifyContext = signal.NotifyContext
@@ -322,7 +379,10 @@ const (
 )
 
 // runtime
-const Runtime_GOOS = runtime.GOOS
+const (
+	Runtime_GOOS   = runtime.GOOS
+	Runtime_GOARCH = runtime.GOARCH
+)
 
 var (
 	Runtime_Caller        = runtime.Caller
@@ -351,6 +411,7 @@ var (
 	Strconv_Itoa      = strconv.Itoa
 	Strconv_Quote     = strconv.Quote
 	Strconv_ParseUint = strconv.ParseUint
+	Strconv_ParseInt  = strconv.ParseInt
 )
 
 // strings
@@ -430,12 +491,14 @@ type (
 var (
 	Time_After = time.After
 	Time_Now   = time.Now
+	Time_Unix  = time.Unix
 	Time_Since = time.Since
 	Time_Sleep = time.Sleep
 )
 
 const (
 	Time_Hour   = time.Hour
+	Time_Minute = time.Minute
 	Time_Second = time.Second
 )
 
@@ -568,9 +631,11 @@ type (
 
 // golang.org/x/mod/semver
 var (
-	Semver_Canonical = semver.Canonical
-	Semver_Compare   = semver.Compare
-	Semver_IsValid   = semver.IsValid
+	Semver_Canonical  = semver.Canonical
+	Semver_Compare    = semver.Compare
+	Semver_IsValid    = semver.IsValid
+	Semver_Prerelease = semver.Prerelease
+	Semver_Build      = semver.Build
 )
 
 // golang.org/x/term
