@@ -464,37 +464,120 @@
         "msg": ["Could not sign in to \"{host}\" as SSH username \"{user}\" (FH user \"{account}\"). Fix it with: fh user-update {account}"]
     },
 
-    "installman.offline": {
-        "title": "No network",
-        "msg": ["Could not reach the release server. Check your network connection and try again"]
+    "installman.not_installed": {
+        "title": "Not an installed copy",
+        "msg": [
+            "This fetchhost is not an installed copy (it does not run from <install folder>/app/<version>/fetchhost), ",
+            "so it cannot change app versions. Use an installed copy, or a new release"
+        ]
     },
-    "installman.rate_limited": {
-        "title": "Rate limited",
-        "msg": ["The release server is limiting requests from your address. Try again later"]
+    "installman.not_found": {
+        "title": "Version not found",
+        "msg": ["fetchhost {version} was not found among the releases or the installed versions. Run \"fh version-list\" to see them"]
+    },
+    "installman.bad_version": {
+        "title": "Not a version",
+        "msg": ["\"{version}\" is not a version. Use one such as 0.2.0"]
+    },
+    "installman.no_releases": {
+        "title": "No releases",
+        "msg": ["No stable fetchhost release was found. Nothing was changed"]
+    },
+    "installman.no_older": {
+        "title": "Nothing to roll back to",
+        "msg": ["There is no fetchhost version older than {version}, installed or published. Nothing was changed"]
+    },
+    "installman.folder_exists": {
+        "title": "Version folder in the way",
+        "msg": ["\"{path}\" exists but is not a usable install, so it is not overwritten. Remove that folder and run again. Nothing was changed"]
+    },
+    "installman.no_build": {
+        "title": "No build for this machine",
+        "msg": ["fetchhost {version} has no build for {platform}. Nothing was changed"]
+    },
+    "installman.unsigned": {
+        "title": "Release not signed",
+        "msg": ["fetchhost {version} has no signed checksum list, so it is refused. Nothing was changed"]
+    },
+    "installman.signature_bad": {
+        "title": "Release refused",
+        "msg": ["The checksum list of fetchhost {version} is not signed by the official key, so it is refused and deleted. Nothing was changed"]
+    },
+    "installman.hash_mismatch": {
+        "title": "Release refused",
+        "msg": ["\"{file}\" of fetchhost {version} does not match its signed checksum, so it is refused and deleted. Nothing was changed"]
+    },
+    "installman.release_file_bad": {
+        "title": "Release refused",
+        "msg": ["The release file \"{file}\" was refused. Nothing was changed"]
+    },
+    "installman.archive_bad": {
+        "title": "Release refused",
+        "msg": ["The archive of fetchhost {version} was refused: {reason}. Nothing was changed"]
+    },
+    "installman.smoke_failed": {
+        "title": "New version did not start",
+        "msg": ["fetchhost {version} was downloaded and checked, but {reason}, so it was not used. Nothing was changed"]
+    },
+    "installman.install_failed": {
+        "title": "Install failed",
+        "msg": ["fetchhost {version} could not be put in place. Nothing was changed"]
+    },
+    "installman.switch_failed": {
+        "title": "Switch failed",
+        "msg": ["Could not make fetchhost {version} the current version. The current version was kept"]
+    },
+    "installman.prune_failed": {
+        "title": "Old version not removed",
+        "msg": ["fetchhost {version} could not be removed. Remove its folder by hand if you need the space"]
     },
     "installman.download_failed": {
         "title": "Download failed",
-        "msg": ["Could not download \"{asset}\". Try again"]
+        "msg": ["Could not reach {host}: {reason}. Run again when you are online. Nothing was changed"]
     },
-    "installman.checksum_mismatch": {
-        "title": "Checksum mismatch",
-        "msg": ["The download \"{asset}\" does not match its published checksum and was not installed"]
+    "installman.rate_limited": {
+        "title": "GitHub limit reached",
+        "msg": ["GitHub allows a limited number of anonymous checks per hour, and this network has used them. Try again {reset}. Nothing was changed"]
     },
-    "installman.signature_invalid": {
-        "title": "Invalid signature",
-        "msg": ["The checksum file of release {version} is not signed by the fetchhost release key. Nothing was installed"]
+    "installman.repo_not_found": {
+        "title": "Releases not found",
+        "msg": ["The release list of {repo} was not found on GitHub. Nothing was changed"]
     },
-    "installman.release_missing": {
-        "title": "Release not found",
-        "msg": ["There is no fetchhost release {version}"]
+    "installman.api_bad": {
+        "title": "Bad answer from GitHub",
+        "msg": ["GitHub's answer could not be used. Try again later. Nothing was changed"]
     },
-    "installman.unsupported_platform": {
-        "title": "Unsupported platform",
-        "msg": ["Release {version} has no build for {platform}"]
+    "installman.host_not_allowed": {
+        "title": "Download refused",
+        "msg": ["\"{url}\" is not an allowed HTTPS download address, so it was not used. Nothing was changed"]
     },
-    "installman.smoke_test_failed": {
-        "title": "New version failed to start",
-        "msg": ["fetchhost {version} was downloaded but did not start correctly, so it was not switched to"]
+    "installman.too_large": {
+        "title": "Download too large",
+        "msg": ["\"{file}\" is larger than the {limit} limit, so it was refused. Nothing was changed"]
+    },
+    "tools.archive_bad": {
+        "title": "Bad archive",
+        "msg": ["The archive was refused: {reason}"]
+    },
+    "argman.nothing_changed": {
+        "title": "",
+        "msg": ["Nothing was changed."]
+    },
+    "argman.confirm_no_terminal": {
+        "title": "",
+        "msg": ["Nothing was changed. This needs a terminal to confirm, or set \"confirm_updates\": false in user.conf."]
+    },
+    "argman.breaking_no_terminal": {
+        "title": "",
+        "msg": ["Nothing was changed. A breaking move needs a terminal to confirm, even with \"confirm_updates\": false."]
+    },
+    "argman.both_refused": {
+        "title": "Both refused",
+        "msg": ["The app and the DB were not changed, because the DB step would fail: {reason}"]
+    },
+    "argman.both_db_failed": {
+        "title": "DB not changed",
+        "msg": ["The app is now {app}. The DB was kept at {db}: {reason}."]
     },
 
     "gitman.offline": {
