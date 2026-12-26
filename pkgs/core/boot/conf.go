@@ -59,6 +59,8 @@ func checkConf(c *models.Conf) string {
 		{"general.dirs.db_dir", g.Dirs.DBDir},
 		{"conman.known_hosts", c.Conman.KnownHosts},
 		{"errman.debug_env", c.Errman.DebugEnv},
+		{"updates.app_repo", c.Updates.AppRepo},
+		{"updates.api_base", c.Updates.APIBase},
 		{"updates.db.repo_url", c.Updates.DB.RepoURL},
 		{"updates.db.branch", c.Updates.DB.Branch},
 	}
@@ -84,6 +86,10 @@ func checkConf(c *models.Conf) string {
 		{"conman.max_output_mb", c.Conman.MaxOutputMB, 1},
 		{"errman.log_rotation_max_mb", c.Errman.LogRotationMaxMB, 1},
 		{"errman.log_retention", c.Errman.LogRetention, 0},
+		{"updates.keep_previous", c.Updates.KeepPrevious, 0},
+		{"updates.connect_timeout_sec", c.Updates.ConnectTimeoutSec, 1},
+		{"updates.http_timeout_sec", c.Updates.HTTPTimeoutSec, 1},
+		{"updates.max_download_mb", c.Updates.MaxDownloadMB, 1},
 	}
 	for _, a := range atLeast {
 		if a.val < a.min {
@@ -129,6 +135,12 @@ func checkConf(c *models.Conf) string {
 		}
 	}
 
+	if !validAppRepo(c.Updates.AppRepo) {
+		return "updates.app_repo must be owner/name, for example example/fetchhost"
+	}
+	if bad := checkHTTPSBase(c.Updates.APIBase); bad != "" {
+		return "updates.api_base " + bad
+	}
 	if bad := checkRepoURL(c.Updates.DB.RepoURL); bad != "" {
 		return "updates.db.repo_url " + bad
 	}
@@ -166,6 +178,44 @@ func checkRepoURL(raw string) string {
 		return "must not have a query or fragment"
 	}
 	return ""
+}
+
+// checkHTTPSBase returns what is wrong with an API base URL, or "".
+func checkHTTPSBase(raw string) string {
+	u, err := pkgman.Net_url_Parse(raw)
+	switch {
+	case err != nil:
+		return "is not a valid URL"
+	case u.Scheme != "https":
+		return "must start with https://"
+	case u.Host == "":
+		return "needs a host"
+	case u.User != nil:
+		return "must not hold a user name or password"
+	case u.RawQuery != "" || u.Fragment != "":
+		return "must not have a query or fragment"
+	}
+	return ""
+}
+
+// validAppRepo reports whether s is owner/name with GitHub's characters.
+func validAppRepo(s string) bool {
+	parts := pkgman.Strings_Split(s, "/")
+	if len(parts) != 2 {
+		return false
+	}
+	for _, p := range parts {
+		if p == "" || p == "." || p == ".." {
+			return false
+		}
+		for _, r := range p {
+			ok := r == '-' || r == '_' || r == '.' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')
+			if !ok {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // checkBranch returns what is wrong with a branch name, or "".

@@ -55,6 +55,7 @@ type ConfUser struct {
 	PasswordVerification bool `json:"password_verification"`
 	ConfirmSensitive     bool `json:"confirm_sensitive"`
 	StoreKeyPassphrase   bool `json:"store_key_passphrase"`
+	ConfirmUpdates       bool `json:"confirm_updates"`
 }
 
 type ConfArgman struct {
@@ -127,9 +128,15 @@ type ConfOutput struct {
 	FormatsEnabled    []string `json:"formats_enabled"`
 }
 
-// ConfUpdates says where updates come from.
+// ConfUpdates says where updates come from and the limits for app downloads.
 type ConfUpdates struct {
-	DB ConfDBRepo `json:"db"`
+	AppRepo           string     `json:"app_repo"` // owner/name on GitHub
+	APIBase           string     `json:"api_base"`
+	KeepPrevious      int        `json:"keep_previous"` // older versions kept after an upgrade
+	ConnectTimeoutSec int        `json:"connect_timeout_sec"`
+	HTTPTimeoutSec    int        `json:"http_timeout_sec"` // whole request, download included
+	MaxDownloadMB     int        `json:"max_download_mb"`
+	DB                ConfDBRepo `json:"db"`
 }
 
 // ConfDBRepo is the public DB repo: an HTTPS clone URL and its mainline branch.

@@ -28,6 +28,7 @@ type Settings struct {
 	PasswordVerification bool
 	StoreKeyPassphrase   bool
 	ConfirmSensitive     bool
+	ConfirmUpdates       bool
 	HostKeyPolicy        string
 	MaxJobsAtTime        int
 	MaxTargets           int
@@ -64,6 +65,7 @@ func (st Store) settingList(s *Settings) []setting {
 		{"password_verification", "true = check the login once every 24 hours; false = never check", &s.PasswordVerification},
 		{"confirm_sensitive", "true = ask before running sensitive commands", &s.ConfirmSensitive},
 		{"store_key_passphrase", "true = store a key's passphrase encrypted; false = ask every run", &s.StoreKeyPassphrase},
+		{"confirm_updates", "true = ask app or DB before update and version-*; false = never ask (for scripts)", &s.ConfirmUpdates},
 		{"host_key_policy", "accept-new, strict or accept-all (accept-all turns host verification off)", &s.HostKeyPolicy},
 		{"max_jobs_at_time", pkgman.Fmt_Sprintf("Hosts worked on at once; 0 = default (%d); at most %d. Many logins at once can look like an attack: talk to your security team first",
 			c.Jobman.MaxJobsAtTime, c.Jobman.MaxJobsLimit), &s.MaxJobsAtTime},
@@ -89,6 +91,7 @@ func (st Store) Defaults() *UserConf {
 			PasswordVerification: u.PasswordVerification,
 			StoreKeyPassphrase:   u.StoreKeyPassphrase,
 			ConfirmSensitive:     u.ConfirmSensitive,
+			ConfirmUpdates:       u.ConfirmUpdates,
 			HostKeyPolicy:        st.Conf.Conman.HostKeyPolicy,
 			ExecShell:            []string{},
 		},
