@@ -4,6 +4,7 @@ import (
 	pkgman "fetchhost/pkgs"
 	"fetchhost/pkgs/core/dbman"
 	"fetchhost/pkgs/core/errman"
+	"fetchhost/pkgs/core/gitman"
 	"fetchhost/pkgs/core/menuman"
 	"fetchhost/pkgs/core/models"
 	"fetchhost/pkgs/core/userman"
@@ -19,6 +20,8 @@ type HandlerInput struct {
 	Ctx      pkgman.Context_Context // ends on Ctrl-C
 	Users    *userman.Manager
 	UsersErr error // user.conf could not be used
+
+	DBRepo *gitman.Manager // the DB commands; they do not need the DB to load
 }
 
 // Handler runs an internal command and returns the text to print.
@@ -38,6 +41,24 @@ var handlers = map[string]Handler{
 	"user-remove-all": users(func(in HandlerInput) (string, error) { return in.Users.RemoveAll(in.Ctx) }),
 	"user-list":       users(func(in HandlerInput) (string, error) { return in.Users.List() }),
 	"user-default":    users(func(in HandlerInput) (string, error) { return in.Users.SetDefault(in.Value) }),
+
+	"db-update":   dbCmd(func(in HandlerInput) (string, *models.AppError) { return in.DBRepo.Update(in.Ctx) }),
+	"db-rollback": dbCmd(func(in HandlerInput) (string, *models.AppError) { return in.DBRepo.Rollback(in.Ctx) }),
+	"db-switch":   dbCmd(func(in HandlerInput) (string, *models.AppError) { return in.DBRepo.Switch(in.Ctx, in.Value) }),
+	"db-list":     dbCmd(func(in HandlerInput) (string, *models.AppError) { return in.DBRepo.List(in.Ctx) }),
+	"db-version":  dbCmd(func(in HandlerInput) (string, *models.AppError) { return in.DBRepo.Version() }),
+	"db-status":   dbCmd(func(in HandlerInput) (string, *models.AppError) { return in.DBRepo.StatusText(in.Ctx) }),
+}
+
+// dbCmd wraps a DB command. It needs no loaded DB, so it still works when
+// the DB is missing or broken.
+func dbCmd(run func(in HandlerInput) (string, *models.AppError)) Handler {
+	return func(in HandlerInput) (string, *models.AppError) {
+		if in.DBRepo == nil {
+			return "", models.NewAppError("errman.internal", nil)
+		}
+		return run(in)
+	}
 }
 
 // users wraps an account command: it needs a usable user.conf.

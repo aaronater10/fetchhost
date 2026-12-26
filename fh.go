@@ -14,6 +14,7 @@ import (
 	"fetchhost/pkgs/core/conman"
 	"fetchhost/pkgs/core/dbman"
 	"fetchhost/pkgs/core/errman"
+	"fetchhost/pkgs/core/gitman"
 	"fetchhost/pkgs/core/jobman"
 	"fetchhost/pkgs/core/menuman"
 	"fetchhost/pkgs/core/models"
@@ -40,6 +41,9 @@ func run() int {
 		Conf:       embeddedConf,
 		AppVersion: version,
 		DevRoot:    sourceDir(),
+		EnsureDB: func(env *boot.Env) *models.AppError {
+			return dbManager(env).Install(pkgman.Context_Background())
+		},
 	})
 	if err != nil {
 		return errman.Report(err)
@@ -89,10 +93,16 @@ func runInternal(ctx pkgman.Context_Context, env *boot.Env, users *userman.Manag
 	if !ok {
 		return errman.Report(models.NewAppError("argman.not_ready", nil).With("item", cmd.Name))
 	}
+	// A DB that could not be downloaded at start is reported once. db-update
+	// tries again and reports for itself.
+	if env.DBSetupErr != nil && cmd.Name != "db-update" {
+		errman.Report(env.DBSetupErr)
+	}
 	db, dbErr := loadDB(env)
 	text, err := handler(argman.HandlerInput{
 		Value: value, DB: db, DBError: dbErr, AppVersion: env.AppVersion,
 		Ctx: ctx, Users: users, UsersErr: env.UserConfErr,
+		DBRepo: dbManager(env),
 	})
 	if err != nil {
 		if ctx.Err() != nil {
@@ -258,10 +268,22 @@ func runJobs(ctx pkgman.Context_Context, conf models.Conf, plan models.Plan, tar
 }
 
 // loadDB reads the DB files. The user's own files stay off until the app can
-// ask them to accept the custom commands notice.
+// ask them to accept the custom commands notice. An installed copy checks the
+// managed files against their signed record first.
 func loadDB(env *boot.Env) (*dbman.DB, *models.AppError) {
+	if env.DBSetupErr != nil {
+		return nil, env.DBSetupErr
+	}
+	opts := dbOptions(env)
+	if env.CheckDBRecord {
+		opts.Integrity = dbman.Integrity(env.StateDir, env.Conf.General.Files, tools.DBPublicKeys)
+	}
+	return dbman.Load(opts)
+}
+
+func dbOptions(env *boot.Env) dbman.Options {
 	general := env.Conf.General
-	return dbman.Load(dbman.Options{
+	return dbman.Options{
 		DBDir:      env.DBDir,
 		CustomDir:  env.CustomDBDir,
 		LoadCustom: false,
@@ -270,7 +292,35 @@ func loadDB(env *boot.Env) (*dbman.DB, *models.AppError) {
 		AppVersion: env.AppVersion,
 		Schema:     general.SupportedDBSchema,
 		Internal:   argman.ReservedNames(),
-	})
+	}
+}
+
+// dbManager sets up the DB commands. The checks they run on a DB version come
+// from dbman, passed in so gitman does not depend on it.
+func dbManager(env *boot.Env) *gitman.Manager {
+	files := env.Conf.General.Files
+	managed := dbman.ManagedNames(files)
+	opts := dbOptions(env)
+	return &gitman.Manager{
+		Repo:        gitman.NewRepo(env.DBDir, env.DBRepoURL, env.DBBranch, managed),
+		DBDir:       env.DBDir,
+		Managed:     managed,
+		Keys:        tools.DBPublicKeys,
+		AppVersion:  env.AppVersion,
+		Schema:      env.Conf.General.SupportedDBSchema,
+		StateDir:    env.StateDir,
+		DirMode:     env.Modes.Dir,
+		FileMode:    env.Modes.Key,
+		CheckRecord: env.CheckDBRecord,
+		Validate: func(contents map[string][]byte) *models.AppError {
+			return dbman.Validate(opts, dbman.FilesFrom(files, contents))
+		},
+		CustomProblems: func(contents map[string][]byte) []string {
+			return dbman.CustomProblems(opts, contents)
+		},
+		Ask: tools.Terminal{},
+		Out: pkgman.OS_Stderr,
+	}
 }
 
 // printSegments writes each part to its stream, in order.

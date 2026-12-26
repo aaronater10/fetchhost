@@ -16,10 +16,17 @@ type Options struct {
 	AppVersion string // the app version from main
 	DevRoot    string // folder of fh.go; used in a development run
 
-	// EnsureDB gets the DB folder ready (clones it if missing).
-	// Nil until gitman exists: a missing DB is only reported.
-	EnsureDB func(dbDir string) *models.AppError
+	// EnsureDB downloads the DB when its folder is missing. Nil only
+	// reports a missing DB.
+	EnsureDB func(env *Env) *models.AppError
 }
+
+// Development overrides for the DB repo, so a local signed test repo can be
+// used. They are ignored by an installed copy.
+const (
+	devDBRepoEnv = "FH_DEV_DB_REPO" // file://<test repo>/.git
+	devDBDirEnv  = "FH_DEV_DB_DIR"  // where its clone goes
+)
 
 // Modes are the file modes the user folder is kept at.
 type Modes struct {
@@ -39,6 +46,11 @@ type Env struct {
 	RootDir   string // install root, or the project folder in a development run
 	DBDir     string
 	DBReady   bool // the DB folder is a git clone
+
+	DBRepoURL     string // the official DB repo (or the development override)
+	DBBranch      string
+	CheckDBRecord bool             // check the signed record on load: always for an installed copy
+	DBSetupErr    *models.AppError // the DB could not be downloaded at start
 
 	UserDir      string
 	KeysDir      string
@@ -103,9 +115,7 @@ func Init(opts Options) (*Env, *models.AppError) {
 	loadUserConf(env)
 
 	// 6. DB folder.
-	if err := checkDB(env, opts.EnsureDB); err != nil {
-		return nil, err
-	}
+	checkDB(env, opts.EnsureDB)
 
 	errman.Debug("boot done: root=" + env.RootDir + " db=" + env.DBDir + " user=" + env.UserDir)
 	return env, nil
@@ -175,22 +185,40 @@ func removeOldTemps(env *Env) {
 	}
 }
 
-// checkDB reports whether the DB folder is a git clone, and asks EnsureDB to
-// fix it when it is not.
-func checkDB(env *Env, ensure func(string) *models.AppError) *models.AppError {
-	env.DBReady = isClone(env.DBDir)
-	if env.DBReady {
-		return nil
+// setDBRepo picks the DB repo and whether its signed record is checked. A
+// development run may point at a local test repo; that repo is signed, so its
+// record is checked too.
+func setDBRepo(env *Env) {
+	env.DBRepoURL = env.Conf.Updates.DB.RepoURL
+	env.DBBranch = env.Conf.Updates.DB.Branch
+	env.CheckDBRecord = env.Installed
+	if env.Installed {
+		return
+	}
+	if url := pkgman.OS_Getenv(devDBRepoEnv); url != "" {
+		env.DBRepoURL = url
+		env.CheckDBRecord = true
+		errman.Debug("development DB repo " + url)
+	}
+	if dir := pkgman.OS_Getenv(devDBDirEnv); dir != "" && pkgman.Path_filepath_IsAbs(dir) {
+		env.DBDir = pkgman.Path_filepath_Clean(dir)
+	}
+}
+
+// checkDB downloads the DB when its folder is missing. A failed download does
+// not stop the run: it is kept in DBSetupErr, and internal commands still work.
+func checkDB(env *Env, ensure func(*Env) *models.AppError) {
+	setDBRepo(env)
+	if exists(env.DBDir) {
+		env.DBReady = isClone(env.DBDir)
+		return
 	}
 	if ensure == nil {
 		errman.Warn("No database found at " + env.DBDir + ". Commands that need it will not work")
-		return nil
+		return
 	}
-	if err := ensure(env.DBDir); err != nil {
-		return err
-	}
+	env.DBSetupErr = ensure(env)
 	env.DBReady = isClone(env.DBDir)
-	return nil
 }
 
 func isClone(dir string) bool {
