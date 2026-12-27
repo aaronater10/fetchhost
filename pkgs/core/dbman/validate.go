@@ -38,8 +38,10 @@ func (b *builder) loadOS(data []byte, file string, custom bool) *models.AppError
 		if def == nil {
 			def = &osDef{}
 		}
-		if err := dangerCheck(def.Cmd, id, file, custom); err != nil {
-			return err
+		if def.Cmd != "" {
+			if err := dangerCheck(def.Cmd, id, file, custom); err != nil {
+				return err
+			}
 		}
 		if err := b.checkOS(id, def, path, file, custom); err != nil {
 			if custom {
@@ -374,7 +376,7 @@ func (b *builder) loadAliasGroup(group string, def *aliasGroupDef, file string) 
 func (b *builder) checkDeprecated(custom bool) *models.AppError {
 	for _, name := range sorted(b.db.commands) {
 		c := b.db.commands[name]
-		if c.Custom != custom || c.Deprecated == "" || b.targetExists(c.Deprecated, name) {
+		if c == nil || c.Custom != custom || c.Deprecated == "" || b.targetExists(c.Deprecated, name) {
 			continue
 		}
 		file := b.o.Files.Commands

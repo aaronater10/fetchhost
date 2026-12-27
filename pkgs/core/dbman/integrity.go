@@ -29,7 +29,8 @@ func FilesFrom(names models.ConfFiles, contents map[string][]byte) Files {
 // CustomProblems checks the user's custom files against the given managed
 // files before the DB moves to them: each custom file must have the same
 // db_schema as its managed file, and no custom name may now be taken by the
-// managed DB. A missing custom file has nothing to check.
+// managed DB. Custom sections are shown as Custom_<name>, so they never clash.
+// A missing custom file has nothing to check.
 func CustomProblems(o Options, managed map[string][]byte) []string {
 	var problems []string
 	pairs := []struct{ custom, base string }{
@@ -72,9 +73,6 @@ func CustomProblems(o Options, managed map[string][]byte) []string {
 		}
 		if pkgman.JSON_Unmarshal(data, &f) == nil {
 			for _, section := range sorted(f.Sections) {
-				if db.Resolve(section).Kind != NotFound {
-					problems = append(problems, "the custom section \""+section+"\" now has the same name as one in the database")
-				}
 				for _, name := range sorted(f.Sections[section].Commands) {
 					if db.Resolve(name).Kind != NotFound {
 						problems = append(problems, "the custom command \""+name+"\" now has the same name as one in the database")
