@@ -1,0 +1,445 @@
+package tools_test
+
+import (
+	"testing"
+
+	"fetchhost/pkgs/core/tools"
+)
+
+// allowCase is one command line and whether the allow-list accepts it.
+type allowCase struct {
+	cmd string
+	ok  bool
+}
+
+func runAllow(t *testing.T, cases []allowCase) {
+	t.Helper()
+	for _, c := range cases {
+		err := tools.DangerCheck(c.cmd)
+		if c.ok && err != nil {
+			t.Errorf("%q refused: %v", c.cmd, err)
+		}
+		if !c.ok {
+			if err == nil {
+				t.Errorf("%q allowed", c.cmd)
+				continue
+			}
+			wantID(t, err, "tools.danger_command")
+		}
+	}
+}
+
+func TestAllowText(t *testing.T) {
+	runAllow(t, []allowCase{
+		{"cat /etc/os-release", true},
+		{"head -n 5 /var/log/syslog", true},
+		{"grep -ri error /var/log", true},
+		{"cut -d: -f1 /etc/passwd", true},
+		{"zcat /var/log/syslog.2.gz", true},
+		{"zstdcat -dc /var/log/a.zst", true},
+		{"zstdcat -o out /var/log/a.zst", false},
+		{"zstdcat --long /var/log/a.zst", true},
+		{"zstdcat --rm /var/log/a.zst", false},
+		{"lz4cat /var/log/a.lz4", true},
+		{"lz4cat /var/log/a.lz4 out", false}, // a second file would be written
+		{"sort -n /etc/group", true},
+		{"sort -o out /etc/group", false},
+		{"sort --output=out /etc/group", false},
+		{"sort --compress-program=gzip /etc/group", false},
+		{"uniq -c /tmp/a", true},
+		{"uniq -f 2 /tmp/a", true},
+		{"uniq /tmp/a /tmp/b", false}, // writes the second file
+		{"vi /etc/hosts", false},
+		{"tee /tmp/x", false},
+	})
+}
+
+func TestAllowFiles(t *testing.T) {
+	runAllow(t, []allowCase{
+		{"ls -la /etc", true},
+		{"stat /etc/hosts", true},
+		{"sha256sum /usr/bin/ls", true},
+		{"find /var/log -name '*.log' -mtime +7", true},
+		{"find /var/log -delete", false},
+		{"find /var/log -exec cat {} +", false},
+		{"find /var/log -fprint /tmp/x", false},
+		{"find /var/log -okdir rm", false},
+		{"tree -L 2 /etc", true},
+		{"tree -o out /etc", false},
+		{"tree -R /etc", false},
+		{"file /usr/bin/ls", true},
+		{"file -C -m magic", false},
+		{"file --compile", false},
+		{"rm /tmp/x", false},
+		{"cp /etc/hosts /tmp/x", false},
+		{"chmod 600 /tmp/x", false},
+	})
+}
+
+func TestAllowSystem(t *testing.T) {
+	runAllow(t, []allowCase{
+		{"uname -a", true},
+		{"free -m", true},
+		{"lsblk -f", true},
+		{"lvs", true},
+		{"lvs --config 'log/file=/tmp/x'", false},
+		{"pvdisplay --config x", false},
+		{"lspci -vnn", true},
+		{"lspci -q", false},
+		{"lspci -O x=y", false},
+		{"blkid /dev/sda1", true},
+		{"blkid -c /tmp/cache", false},
+		{"blkid --garbage-collect", false},
+		{"dmidecode -t memory", true},
+		{"dmidecode --dump-bin /tmp/x", false},
+		{"lshw -short", true},
+		{"lshw -dump /tmp/x", false},
+		{"sensors", true},
+		{"sensors -s", false},
+		{"hostname", true},
+		{"hostname -f", true},
+		{"hostname --fqdn", true},
+		{"hostname web2", false},
+		{"hostname -b web2", false},
+		{"sysctl -a", true},
+		{"sysctl net.ipv4.ip_forward", true},
+		{"sysctl -w net.ipv4.ip_forward=1", false},
+		{"sysctl net.ipv4.ip_forward=1", false},
+		{"sysctl --system", false},
+		{"dmesg -T", true},
+		{"dmesg -c", false},
+		{"dmesg --clear", false},
+		{"journalctl -u sshd --since today", true},
+		{"journalctl --vacuum-size=1M", false},
+		{"journalctl --rotate", false},
+		{"journalctl --cursor-file=/tmp/x", false},
+		{"mount", true},
+		{"mount -l -t ext4", true},
+		{"mount /dev/sdb1 /mnt", false},
+		{"mount -o remount", false},
+		{"swapon --show", true},
+		{"swapon /dev/sdb2", false},
+		{"swapon -a", false},
+		{"smartctl -a /dev/sda", true},
+		{"smartctl --health /dev/sda", true},
+		{"smartctl -s on /dev/sda", false},
+		{"smartctl -t short /dev/sda", false}, // starts a self-test
+		{"smartctl -l scterc,70,70 /dev/sda", false},
+		{"smartctl -l selftest,reset /dev/sda", false},
+		{"mdadm --detail /dev/md0", true},
+		{"mdadm -D /dev/md0", true},
+		{"mdadm --stop /dev/md0", false},
+		{"mdadm /dev/md0", false}, // needs a read mode
+		{"zfs list", true},
+		{"zfs get all tank", true},
+		{"zfs", false},
+		{"zfs destroy tank", false},
+		{"zpool status", true},
+		{"zpool status -c smart", false},
+		{"zpool scrub tank", false},
+	})
+}
+
+func TestAllowDate(t *testing.T) {
+	runAllow(t, []allowCase{
+		{"date", true},
+		{"date +%F", true},
+		{"date -u", true},
+		{"date -uR", true},
+		{"date -I", true},
+		{"date -Iseconds", true},
+		{"date -d yesterday", true},
+		{"date -dyesterday", true},
+		{"date -ud yesterday +%F", true},
+		{"date -r /etc/hosts", true},
+		{"date --date=yesterday", true},
+		{"date --date yesterday", true},
+		{"date --utc --iso-8601", true},
+		{"date -- +%F", true},
+		{"date 010100002030", false}, // sets the clock
+		{"date -s 2030-01-01", false},
+		{"date --set=2030-01-01", false},
+		{"date -x", false},
+	})
+}
+
+func TestAllowUsers(t *testing.T) {
+	runAllow(t, []allowCase{
+		{"id alice", true},
+		{"getent passwd alice", true},
+		{"crontab -l", true},
+		{"crontab -l -u alice", true},
+		{"crontab -u alice -l", true},
+		{"crontab -e", false},
+		{"crontab -r", false},
+		{"crontab -u alice", false},
+		{"crontab -l /tmp/x", false},
+		{"lastlog -u alice", true},
+		{"lastlog -C -u alice", false},
+		{"faillog -u alice", true},
+		{"faillog -r", false},
+		{"chage -l alice", true},
+		{"chage --list alice", true},
+		{"chage -E 0 alice", false},
+		{"chage alice", false},
+		{"passwd -S alice", true},
+		{"passwd --status alice", true},
+		{"passwd alice", false},
+		{"passwd -d alice", false},
+		{"env", true},
+		{"env -0", true},
+		{"env ls", false},
+		{"env -u PATH", false},
+		{"useradd bob", false},
+		{"sudo ls", false},
+		{"su -", false},
+	})
+}
+
+func TestAllowProcesses(t *testing.T) {
+	runAllow(t, []allowCase{
+		{"ps aux", true},
+		{"pgrep -a sshd", true},
+		{"pmap 1", true},
+		{"pmap -n 1", false},
+		{"pmap --create-rc", false},
+		{"top -b -n 1", true},
+		{"top --batch -n 1", true},
+		{"top -n 1", false},
+		{"sar -u 1 3", true},
+		{"sar -o /tmp/x 1 3", false},
+		{"fuser -v /var/log/syslog", true},
+		{"fuser -k /var/log/syslog", false},
+		{"fuser --kill /var/log/syslog", false},
+		{"kill 1", false},
+		{"pkill sshd", false},
+	})
+}
+
+func TestAllowServices(t *testing.T) {
+	runAllow(t, []allowCase{
+		{"systemctl status sshd", true},
+		{"systemctl --no-pager status sshd", true},
+		{"systemctl -t service --state running list-units", true},
+		{"systemctl --type=service list-units", true},
+		{"systemctl", true},
+		{"systemctl is-active sshd", true},
+		{"systemctl restart sshd", false},
+		{"systemctl stop sshd", false},
+		{"systemctl --now status", false},
+		{"systemctl -H web1 status", false},
+		{"service --status-all", true},
+		{"service sshd status", true},
+		{"service sshd restart", false},
+		{"service ./x status", false},
+		{"service /tmp/x status", false},
+		{"service sshd", false},
+		{"service", false},
+		{"hostnamectl", true},
+		{"hostnamectl status", true},
+		{"hostnamectl --static", true},
+		{"hostnamectl set-hostname web2", false},
+		{"timedatectl status", true},
+		{"timedatectl -p Timezone show", true},
+		{"timedatectl set-time 12:00", false},
+		{"timedatectl set-ntp true", false},
+		{"localectl status", true},
+		{"localectl set-locale LANG=C", false},
+		{"chronyc tracking", true},
+		{"chronyc -n sources", true},
+		{"chronyc -h localhost tracking", true},
+		{"chronyc", false},
+		{"chronyc makestep", false},
+		{"chronyc -r tracking", false},
+		{"chronyc 'tracking; makestep'", false},
+		{"ntpq -p", true},
+		{"ntpq -pn", true},
+		{"ntpq", false},
+		{"ntpq -c 'writevar 0 x=1'", false},
+	})
+}
+
+func TestAllowNetwork(t *testing.T) {
+	runAllow(t, []allowCase{
+		{"ss -tulpn", true},
+		{"ss -K dst example.com", false},
+		{"ss --kill", false},
+		{"netstat -tulpn", true},
+		{"dig example.com", true},
+		{"ip a", true},
+		{"ip addr show", true},
+		{"ip -br -c addr", true},
+		{"ip -4 a s", true},
+		{"ip -n prod route show", true},
+		{"ip route", true},
+		{"ip route get web1", true},
+		{"ip link show eth0", true},
+		{"ip -s link", true},
+		{"ip neigh", true},
+		{"ip netns list", true},
+		{"ip mptcp endpoint show", true},
+		{"ip xfrm state count", true},
+		{"ip monitor", true},
+		{"ip rule", true},
+		{"ip addr add web2 dev eth0", false},
+		{"ip route del default", false},
+		{"ip link set eth0 down", false},
+		{"ip link s eth0 down", false}, // "s" is set for link
+		{"ip netns exec prod sh", false},
+		{"ip -batch /tmp/x", false},
+		{"ip -force a", false},
+		{"ip xfrm state flush", false},
+		{"arp -n", true},
+		{"arp -d web1", false},
+		{"arp --set x", false},
+		{"route -n", true},
+		{"route add default gw web1", false},
+		{"ifconfig", true},
+		{"ifconfig -a", true},
+		{"ifconfig eth0", true},
+		{"ifconfig eth0 down", false},
+		{"iptables -L -n", true},
+		{"iptables --list-rules", true},
+		{"iptables -t nat -L", true},
+		{"iptables -F", false},
+		{"iptables -A INPUT -j DROP", false},
+		{"iptables -n", false},
+		{"iptables-save", true},
+		{"iptables-save -f /tmp/x", false},
+		{"nft list ruleset", true},
+		{"nft -a list ruleset", true},
+		{"nft flush ruleset", false},
+		{"nft 'list ruleset; flush ruleset'", false},
+		{"nft -f /tmp/x", false},
+		{"ufw status", true},
+		{"ufw disable", false},
+		{"firewall-cmd --list-all", true},
+		{"firewall-cmd --state", true},
+		{"firewall-cmd --zone=public --list-ports", true},
+		{"firewall-cmd --permanent --list-services", true},
+		{"firewall-cmd --add-port=80/tcp", false},
+		{"firewall-cmd --reload", false},
+		{"firewall-cmd --list-", false},
+		{"resolvectl status", true},
+		{"resolvectl -i eth0 query example.com", true},
+		{"resolvectl flush-caches", false},
+		{"nmcli", true},
+		{"nmcli general status", true},
+		{"nmcli -t -f NAME con show", true},
+		{"nmcli dev wifi list", true},
+		{"nmcli radio all", true},
+		{"nmcli radio all off", false},
+		{"nmcli con up prod", false},
+		{"nmcli dev disconnect eth0", false},
+		{"nmcli networking off", false},
+		{"openssl version", true},
+		{"openssl version -a", true},
+		{"openssl x509 -in /etc/ssl/cert.pem -noout -dates", true},
+		{"openssl x509 --in=/etc/ssl/cert.pem -text", true},
+		{"openssl verify -CAfile /etc/ssl/ca.pem /etc/ssl/cert.pem", true},
+		{"openssl", false},
+		{"openssl genrsa 2048", false},
+		{"openssl x509 -in a.pem -out b.pem", false},
+		{"openssl x509 --out=b.pem", false},
+		{"openssl x509 -signkey key.pem", false},
+		{"curl https://example.com", false},
+		{"nc example.com 80", false},
+	})
+}
+
+func TestAllowPackages(t *testing.T) {
+	runAllow(t, []allowCase{
+		{"rpm -qa", true},
+		{"rpm -qi openssh", true},
+		{"rpm -q --changelog openssh", true},
+		{"rpm --query --all", true},
+		{"rpm -V openssh", true},
+		{"rpm --qf '%{NAME}\\n' -qa", false}, // the read mode must come first
+		{"rpm -qa --qf '%{NAME}'", true},
+		{"rpm -i pkg.rpm", false},
+		{"rpm -Uvh pkg.rpm", false},
+		{"rpm -e openssh", false},
+		{"rpm", false},
+		{"rpm -qa --qf '%(id)'", false},
+		{"rpm -q --qf '%{lua:os.execute()}' openssh", false},
+		{"rpm -q --install x", false},
+		{"rpm -qa --dbpath /tmp", false},
+		{"dpkg -l", true},
+		{"dpkg -L openssh-server", true},
+		{"dpkg --status openssh-server", true},
+		{"dpkg -i x.deb", false},
+		{"dpkg --purge x", false},
+		{"dpkg-query -W", true},
+		{"apt list --installed", true},
+		{"apt -q show openssh-server", true},
+		{"apt policy", true},
+		{"apt", false},
+		{"apt install vim", false},
+		{"apt -o Dir=/tmp list", false},
+		{"apt-cache policy openssh-server", true},
+		{"apt-cache search --names-only ssh", true},
+		{"apt-cache --names-only search ssh", false}, // only listed options before the subcommand
+		{"apt-cache gencaches", false},
+		{"dnf list installed", true},
+		{"dnf -q info openssh", true},
+		{"dnf -C repolist", true},
+		{"dnf", false},
+		{"dnf install vim", false},
+		{"dnf --setopt=x=1 list", false},
+		{"yum list installed", true},
+		{"yum remove openssh", false},
+		{"zypper se ssh", true},
+		{"zypper -n info openssh", true},
+		{"zypper in vim", false},
+		{"zypper", false},
+		{"pacman -Q", true},
+		{"pacman -Qi openssh", true},
+		{"pacman -S vim", false},
+		{"pacman -Qy", false},
+		{"pacman", false},
+		{"snap list", true},
+		{"snap install x", false},
+		{"flatpak list", true},
+		{"flatpak uninstall x", false},
+		{"pip list", true},
+		{"pip3 -q show requests", true},
+		{"pip install requests", false},
+		{"pip list --log /tmp/x", false},
+		{"pip list --local-x", false},
+	})
+}
+
+func TestAllowContainers(t *testing.T) {
+	runAllow(t, []allowCase{
+		{"docker ps -a", true},
+		{"docker -H unix:///run/docker.sock ps", true},
+		{"docker --context prod ps", true},
+		{"docker image ls", true},
+		{"docker container inspect web1", true},
+		{"docker compose -f a.yml ps", true},
+		{"docker system df", true},
+		{"podman ps", true},
+		{"nerdctl images", true},
+		{"docker run alpine", false},
+		{"docker rm web1", false},
+		{"docker exec web1 sh", false},
+		{"docker image rm x", false},
+		{"docker container exec web1 sh", false},
+		{"docker system prune", false},
+		{"docker --tls ps", false},
+		{"kubectl get pods -n prod", true},
+		{"kubectl -n prod get pods", true},
+		{"kubectl --context prod describe pod web1", true},
+		{"kubectl logs web1", true},
+		{"kubectl auth can-i list pods", true},
+		{"kubectl config view", true},
+		{"kubectl config use-context prod", false},
+		{"kubectl auth reconcile", false},
+		{"kubectl", false},
+		{"kubectl delete pod web1", false},
+		{"kubectl exec web1 -- sh", false},
+		{"kubectl get pods --output-directory=/tmp", false},
+		{"kubectl get pods --log-file=/tmp/x", false},
+		{"kubectl --token x get pods", false},
+	})
+}

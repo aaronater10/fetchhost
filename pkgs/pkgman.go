@@ -461,7 +461,10 @@ var (
 	Syscall_Access = syscall.Access
 )
 
-type Syscall_Stat_t = syscall.Stat_t
+type (
+	Syscall_Stat_t      = syscall.Stat_t
+	Syscall_SysProcAttr = syscall.SysProcAttr
+)
 
 const (
 	Syscall_ECONNREFUSED = syscall.ECONNREFUSED
