@@ -292,6 +292,7 @@ type (
 var (
 	Net_http_NewRequestWithContext = http.NewRequestWithContext
 	Net_http_ProxyFromEnvironment  = http.ProxyFromEnvironment
+	Net_http_Redirect              = http.Redirect
 	Net_http_ErrUseLastResponse    = http.ErrUseLastResponse
 )
 
@@ -304,10 +305,12 @@ const (
 )
 
 type (
-	Net_http_Client    = http.Client
-	Net_http_Transport = http.Transport
-	Net_http_Request   = http.Request
-	Net_http_Response  = http.Response
+	Net_http_Client         = http.Client
+	Net_http_Transport      = http.Transport
+	Net_http_Request        = http.Request
+	Net_http_Response       = http.Response
+	Net_http_ResponseWriter = http.ResponseWriter
+	Net_http_HandlerFunc    = http.HandlerFunc
 )
 
 // os
