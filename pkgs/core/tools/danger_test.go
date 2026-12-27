@@ -168,3 +168,39 @@ func TestCheckRunItem(t *testing.T) {
 		})
 	}
 }
+
+// Reading from /dev/tcp or /dev/udp makes bash open a network connection.
+func TestDangerNetworkInput(t *testing.T) {
+	blocked := []string{
+		"cat < /dev/tcp/example.com/80",
+		"cat </dev/tcp/example.com/80",
+		"cat 0</dev/tcp/example.com/80",
+		"cat < /dev/udp/example.com/53",
+		`cat < "/dev/tcp/example.com/80"`,
+		"cat < '/dev/udp/example.com/53'",
+		`cat < /dev/\tcp/example.com/80`,
+		"head -n 1 < /dev/tcp/example.com/80 | wc -l",
+		"exec 3<>/dev/tcp/example.com/80",
+	}
+	for _, cmd := range blocked {
+		t.Run(cmd, func(t *testing.T) {
+			checkBlocked(t, tools.DangerCheck(cmd), "", "")
+			checkBlocked(t, tools.DangerCheckCustom(cmd), "", "")
+		})
+	}
+	checkBlocked(t, tools.DangerCheck("cat < /dev/tcp/example.com/80"), "< /dev/tcp/example.com/80",
+		"input from /dev/tcp or /dev/udp opens a network connection")
+
+	allowed := []string{
+		"cat < /dev/null",
+		"cat < somefile.txt",
+		"wc -l < /etc/hostname",
+		"cat /dev/tcp-notes.txt",
+		"cat < /dev/tcpfile",
+	}
+	for _, cmd := range allowed {
+		if err := tools.DangerCheck(cmd); err != nil {
+			t.Errorf("%q refused: %v", cmd, err)
+		}
+	}
+}

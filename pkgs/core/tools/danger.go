@@ -12,6 +12,7 @@ const (
 	reasonScript     = "this sed or awk script can write files or run commands"
 	reasonUnclear    = "this part of the awk script can be read in more than one way, so it cannot be checked"
 	reasonRedirect   = "output may only go to /dev/null, stdout or stderr"
+	reasonNetwork    = "input from /dev/tcp or /dev/udp opens a network connection"
 	reasonSubst      = "running a command inside another command is not allowed"
 	reasonVariable   = "shell variables are not allowed"
 	reasonSyntax     = "this shell syntax is not allowed"
@@ -163,6 +164,10 @@ func splitLine(s string) (segs [][]word, match, reason string) {
 			}
 			if w.text == "" {
 				return nil, "<", reasonSyntax
+			}
+			// bash connects to a host when reading these paths.
+			if pkgman.Strings_HasPrefix(w.text, "/dev/tcp/") || pkgman.Strings_HasPrefix(w.text, "/dev/udp/") {
+				return nil, "< " + w.text, reasonNetwork
 			}
 			i = ni
 		default:
