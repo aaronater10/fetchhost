@@ -90,6 +90,9 @@ const (
 	Archive_tar_TypeReg     = tar.TypeReg
 	Archive_tar_TypeDir     = tar.TypeDir
 	Archive_tar_TypeSymlink = tar.TypeSymlink
+	Archive_tar_TypeLink    = tar.TypeLink
+	Archive_tar_TypeChar    = tar.TypeChar
+	Archive_tar_TypeFifo    = tar.TypeFifo
 )
 
 type (
@@ -311,6 +314,7 @@ type (
 var (
 	OS_Args        = os.Args
 	OS_Chmod       = os.Chmod
+	OS_Chtimes     = os.Chtimes
 	OS_CreateTemp  = os.CreateTemp
 	OS_MkdirTemp   = os.MkdirTemp
 	OS_Executable  = os.Executable
