@@ -75,6 +75,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 	"golang.org/x/mod/semver"
+	"golang.org/x/sys/unix"
 	"golang.org/x/term"
 )
 
@@ -676,4 +677,10 @@ var (
 	Term_GetState     = term.GetState
 	Term_ReadPassword = term.ReadPassword
 	Term_Restore      = term.Restore
+)
+
+// golang.org/x/sys/unix (tests open a pseudo-terminal with these)
+var (
+	Unix_IoctlGetInt        = unix.IoctlGetInt
+	Unix_IoctlSetPointerInt = unix.IoctlSetPointerInt
 )

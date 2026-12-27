@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	pkgman "fetchhost/pkgs"
+	"fetchhost/pkgs/core/errman"
 	"fetchhost/pkgs/core/gitman"
 	"fetchhost/pkgs/core/installman"
 	"fetchhost/pkgs/core/models"
@@ -116,5 +117,448 @@ func TestVersionListUnknown(t *testing.T) {
 	out, err := runVersionList(in)
 	if err != nil || !pkgman.Strings_Contains(out, "installed, breaking: unknown") {
 		t.Errorf("got %q %v", out, err)
+	}
+}
+
+// moveCase is one app move and where each side ends up.
+type moveCase struct {
+	name      string
+	mv        appMove
+	value     string
+	dbStart   string // DB tag before the move
+	app, dbTo string // app version and DB tag after a and d
+	question  string
+}
+
+func moveCases() []moveCase {
+	return []moveCase{
+		{"update", moveUpdate, "", "v0.1.0", "0.2.0", "v0.2.0", "fh db-update"},
+		{"version-latest", moveLatest, "", "v0.1.0", "0.2.0", "v0.2.0", "fh db-update"},
+		{"version-rollback", moveRollback, "", "v0.2.0", "0.0.9", "v0.1.0", "fh db-rollback"},
+		{"version-switch", moveSwitch, "0.2.0", "v0.1.0", "0.2.0", "v0.2.0", "fh db-switch v0.2.0"},
+	}
+}
+
+func TestAppOrDBQuestion(t *testing.T) {
+	for _, c := range moveCases() {
+		for _, answer := range []string{"a", "A", "d", "D", "b", "n", "N", "", "x", "ad", " a", "a ", "yes"} {
+			t.Run(c.name+" "+pkgman.Strconv_Quote(answer), func(t *testing.T) {
+				w := newWorld(t)
+				w.moveDB(t, c.dbStart)
+				before := w.dbAt()
+				w.in.Value = c.value
+				w.ask.script = []string{answer}
+				out, err := appCmd(c.mv)(w.in)
+
+				q := w.ask.asked
+				if len(q) != 1 || !pkgman.Strings_Contains(q[0], "(same as \""+c.question+"\")") || !pkgman.Strings_HasSuffix(q[0], "Choose (a/d/b/n):") {
+					t.Fatalf("asked %q", q)
+				}
+				appTo, dbTo := w.apps.Current(), w.dbAt()
+				switch pkgman.Strings_ToLower(answer) {
+				case "a":
+					if err != nil || appTo != c.app || dbTo != before || !pkgman.Strings_HasPrefix(out, "Switched the app from 0.1.0 to "+c.app+".") {
+						t.Errorf("a: %q %v app %s db %s", out, err, appTo, dbTo)
+					}
+				case "d":
+					if err != nil || appTo != "0.1.0" || !pkgman.Strings_HasPrefix(dbTo, c.dbTo+" ") || !pkgman.Strings_HasPrefix(out, "Moved the database from "+before) {
+						t.Errorf("d: %q %v app %s db %s", out, err, appTo, dbTo)
+					}
+				case "b":
+					if err != nil || appTo != c.app || !pkgman.Strings_HasPrefix(dbTo, c.dbTo+" ") || !pkgman.Strings_HasPrefix(out, "Moved the database from "+before) ||
+						w.out.String() != "Switched the app from 0.1.0 to "+c.app+".\n" {
+						t.Errorf("b: %q %v app %s db %s out %q", out, err, appTo, dbTo, w.out.String())
+					}
+				default:
+					// n, empty and any other answer.
+					if out != "" || err == nil || err.ID != "argman.nothing_changed" || errman.Text(err) != "Nothing was changed." ||
+						appTo != "0.1.0" || dbTo != before || pkgman.Strings_Contains(w.installed(t), c.app) {
+						t.Errorf("%q: %q %v app %s db %s", answer, out, err, appTo, dbTo)
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestQuestionText(t *testing.T) {
+	want := "This updates the fetchhost app from 0.1.0 to 0.2.0. It does not change the DB.\n" +
+		"What do you want to update?\n" +
+		"  a) the app, to 0.2.0\n" +
+		"  d) the DB only (same as \"fh db-update\")\n" +
+		"  b) both: the app to 0.2.0, then the DB (same as \"fh db-update\")\n" +
+		"  n) nothing, cancel\n" +
+		"Choose (a/d/b/n):"
+	if got := question(moveUpdate, "0.1.0", "0.2.0", ""); got != want {
+		t.Errorf("got:\n%s", got)
+	}
+	if got := question(moveRollback, "0.1.0", "0.0.9", ""); !pkgman.Strings_HasPrefix(got, "This rolls back the fetchhost app from 0.1.0 to 0.0.9.") ||
+		!pkgman.Strings_Contains(got, "What do you want to roll back?") {
+		t.Errorf("rollback:\n%s", got)
+	}
+	if got := question(moveSwitch, "0.1.0", "0.2.0", "v0.2.0"); !pkgman.Strings_HasPrefix(got, "This switches the fetchhost app") ||
+		!pkgman.Strings_Contains(got, "What do you want to switch?") || !pkgman.Strings_Contains(got, `(same as "fh db-switch v0.2.0")`) {
+		t.Errorf("switch:\n%s", got)
+	}
+}
+
+func TestConfirmUpdatesOff(t *testing.T) {
+	for _, c := range moveCases() {
+		t.Run(c.name, func(t *testing.T) {
+			w := newWorld(t)
+			w.moveDB(t, c.dbStart)
+			before := w.dbAt()
+			w.in.Value, w.in.ConfirmUpdates = c.value, false
+			out, err := appCmd(c.mv)(w.in)
+			if err != nil || w.apps.Current() != c.app || w.dbAt() != before || len(w.ask.asked) != 0 || len(w.dbAsk.asked) != 0 {
+				t.Errorf("%q %v app %s db %s asked %v", out, err, w.apps.Current(), w.dbAt(), w.ask.asked)
+			}
+		})
+	}
+}
+
+func TestConfirmNoTerminal(t *testing.T) {
+	for _, c := range moveCases() {
+		t.Run(c.name, func(t *testing.T) {
+			w := newWorld(t)
+			before := w.dbAt()
+			w.in.Value = c.value
+			w.ask.err = models.NewAppError("tools.no_terminal", nil)
+			_, err := appCmd(c.mv)(w.in)
+			wantID(t, err, "argman.confirm_no_terminal")
+			want := `Nothing was changed. This needs a terminal to confirm, or set "confirm_updates": false in user.conf.`
+			if errman.Text(err) != want || !PlainErrors[err.ID] || w.apps.Current() != "0.1.0" || w.dbAt() != before || w.installed(t) != "0.1.0 current" {
+				t.Errorf("%q app %s", errman.Text(err), w.apps.Current())
+			}
+		})
+	}
+	// Any other failure, such as Ctrl-C, passes through.
+	w := newWorld(t)
+	w.ask.err = models.NewAppError("tools.stopped", nil)
+	_, err := appCmd(moveUpdate)(w.in)
+	wantID(t, err, "tools.stopped")
+	w.ask.err = pkgman.Context_Canceled
+	_, err = appCmd(moveUpdate)(w.in)
+	wantID(t, err, "errman.internal")
+}
+
+func TestBothChecksFirst(t *testing.T) {
+	// The DB tip needs fetchhost 0.2.0: the running app cannot read it, the
+	// target app can.
+	w := newWorld(t)
+	w.moveDB(t, "v0.1.0")
+	w.dbRelease(t, "0.3.0", "0.2.0")
+	before := w.dbAt()
+	w.ask.script = []string{"d"}
+	_, err := appCmd(moveUpdate)(w.in)
+	wantID(t, err, "gitman.needs_newer")
+	if w.dbAt() != before || w.apps.Current() != "0.1.0" {
+		t.Error("d changed something")
+	}
+	w.ask.script = []string{"b"}
+	out, err := appCmd(moveUpdate)(w.in)
+	if err != nil || w.apps.Current() != "0.2.0" || !pkgman.Strings_HasPrefix(w.dbAt(), "v0.3.0 ") || !pkgman.Strings_HasSuffix(out, "to v0.3.0 ("+w.short(t, "v0.3.0")+").") {
+		t.Errorf("b: %q %v app %s db %s", out, err, w.apps.Current(), w.dbAt())
+	}
+
+	// The DB tip needs a fetchhost newer than the target: both are refused.
+	w = newWorld(t)
+	w.moveDB(t, "v0.1.0")
+	w.dbRelease(t, "0.3.0", "0.5.0")
+	before = w.dbAt()
+	w.ask.script = []string{"b"}
+	_, err = appCmd(moveUpdate)(w.in)
+	wantID(t, err, "argman.both_refused")
+	if !pkgman.Strings_Contains(errman.Text(err), "needs fetchhost >= 0.5.0 (you have 0.2.0)") ||
+		w.apps.Current() != "0.1.0" || w.dbAt() != before || w.installed(t) != "0.1.0 current" {
+		t.Errorf("%q app %s db %s", errman.Text(err), w.apps.Current(), w.dbAt())
+	}
+
+	// version-switch b with no DB tag for that version.
+	w = newWorld(t)
+	w.publish(t, appRelease{version: "0.3.0"})
+	before = w.dbAt()
+	w.in.Value = "0.3.0"
+	w.ask.script = []string{"b"}
+	_, err = appCmd(moveSwitch)(w.in)
+	wantID(t, err, "argman.both_refused")
+	if !pkgman.Strings_Contains(errman.Text(err), `"v0.3.0"`) || w.apps.Current() != "0.1.0" || w.dbAt() != before || w.installed(t) != "0.1.0 current" {
+		t.Errorf("%q app %s", errman.Text(err), w.apps.Current())
+	}
+	// a still works for that version.
+	w.ask.script = []string{"a"}
+	if _, err := appCmd(moveSwitch)(w.in); err != nil || w.apps.Current() != "0.3.0" {
+		t.Errorf("a: %v", err)
+	}
+}
+
+func TestBothDBStepFails(t *testing.T) {
+	// The app switched, then the DB move was not made: the user said no to
+	// losing an edited file.
+	w := newWorld(t)
+	w.moveDB(t, "v0.1.0")
+	pkgman.OS_WriteFile(pkgman.Path_filepath_Join(w.dbDir, "alias.fhdb"), []byte("my change"), 0o644)
+	kept := w.dbAt()
+	w.in.Value = "0.2.0"
+	w.ask.script, w.dbAsk.script = []string{"b"}, []string{"n"}
+	_, err := appCmd(moveSwitch)(w.in)
+	wantID(t, err, "argman.both_db_failed")
+	want := "DB not changed: The app is now 0.2.0. The DB was kept at " + kept + ": you chose not to change it."
+	if errman.Text(err) != want || w.apps.Current() != "0.2.0" || w.dbAt() != kept {
+		t.Errorf("%q app %s db %s", errman.Text(err), w.apps.Current(), w.dbAt())
+	}
+	if !pkgman.Strings_HasPrefix(w.out.String(), "Switched the app from 0.1.0 to 0.2.0.\n") {
+		t.Errorf("out %q", w.out.String())
+	}
+
+	// The same, stopped at the DB question.
+	w = newWorld(t)
+	w.moveDB(t, "v0.2.0")
+	pkgman.OS_WriteFile(pkgman.Path_filepath_Join(w.dbDir, "alias.fhdb"), []byte("my change"), 0o644)
+	kept = w.dbAt()
+	w.ask.script = []string{"b"}
+	_, err = appCmd(moveRollback)(w.in)
+	wantID(t, err, "argman.both_db_failed")
+	if !pkgman.Strings_HasPrefix(errman.Text(err), "DB not changed: The app is now 0.0.9. The DB was kept at "+kept+": ") || w.apps.Current() != "0.0.9" {
+		t.Errorf("%q", errman.Text(err))
+	}
+}
+
+func TestAlreadyNewest(t *testing.T) {
+	for _, mv := range []appMove{moveUpdate, moveLatest} {
+		// The newest release is the current version.
+		w := newWorld(t)
+		pkgman.OS_RemoveAll(pkgman.Path_filepath_Join(w.releases, "v0.2.0"))
+		out, err := appCmd(mv)(w.in)
+		if err != nil || out != "Already on the newest version (0.1.0)." || len(w.ask.asked) != 0 {
+			t.Errorf("%s newest: %q %v %v", mv.name, out, err, w.ask.asked)
+		}
+		// The newest release is older than the running version: no downgrade.
+		pkgman.OS_RemoveAll(pkgman.Path_filepath_Join(w.releases, "v0.1.0"))
+		w.freshApps()
+		out, err = appCmd(mv)(w.in)
+		if err != nil || out != "The newest release (0.0.9) is older than this version (0.1.0). Nothing was changed." ||
+			len(w.ask.asked) != 0 || w.apps.Current() != "0.1.0" || w.installed(t) != "0.1.0 current" {
+			t.Errorf("%s older: %q %v", mv.name, out, err)
+		}
+		// A pre-release is never the newest.
+		w.publish(t, appRelease{version: "0.3.0-rc.1"})
+		w.freshApps()
+		if out, _ := appCmd(mv)(w.in); !pkgman.Strings_HasPrefix(out, "The newest release (0.0.9)") {
+			t.Errorf("%s pre-release: %q", mv.name, out)
+		}
+	}
+	// version-switch to the current version, and version-switch may go down.
+	w := newWorld(t)
+	w.in.Value = "0.1.0"
+	if out, err := appCmd(moveSwitch)(w.in); err != nil || out != "The app is already at version 0.1.0." || len(w.ask.asked) != 0 {
+		t.Errorf("switch same: %q %v", out, err)
+	}
+	w.in.Value, w.ask.script = "v0.0.9", []string{"a"}
+	if _, err := appCmd(moveSwitch)(w.in); err != nil || w.apps.Current() != "0.0.9" {
+		t.Errorf("switch down: %v", err)
+	}
+}
+
+func TestPrune(t *testing.T) {
+	for _, c := range moveCases() {
+		t.Run(c.name, func(t *testing.T) {
+			w := newWorld(t)
+			for _, v := range []string{"0.0.6", "0.0.7", "0.0.8"} {
+				w.installApp(t, v)
+			}
+			w.in.Value, w.in.KeepPrevious = c.value, 1
+			w.ask.script = []string{"a"}
+			out, err := appCmd(c.mv)(w.in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := w.installed(t)
+			if c.mv.prune {
+				// Kept: the new current, the running one and one older.
+				if got != "0.0.8 0.1.0 0.2.0 current" || !pkgman.Strings_Contains(out, "\nRemoved old versions: 0.0.7, 0.0.6.\n") {
+					t.Errorf("pruned %q, out %q", got, out)
+				}
+				return
+			}
+			// Rollback goes to the newest installed older version.
+			want := map[string]string{"0.2.0": "0.0.6 0.0.7 0.0.8 0.1.0 0.2.0 current", "0.0.9": "0.0.6 0.0.7 0.0.8 0.1.0 current"}[c.app]
+			if got != want || pkgman.Strings_Contains(out, "Removed") {
+				t.Errorf("not pruned %q, want %q, out %q", got, want, out)
+			}
+		})
+	}
+}
+
+func TestBreakingQuestion(t *testing.T) {
+	const breaking = `{"breaking": true, "note": "the conf layout changed"}`
+	const prompt = "What breaks: the conf layout changed\nVersion 0.2.0 is marked as a breaking move. Continue? (y/n)"
+	for _, c := range []struct {
+		name    string
+		confirm bool
+		script  []string
+		moved   bool
+		id      string
+	}{
+		{"a then y", true, []string{"a", "y"}, true, ""},
+		{"b then y", true, []string{"b", "y"}, true, ""},
+		{"a then n", true, []string{"a", "n"}, false, "argman.nothing_changed"},
+		{"a then empty", true, []string{"a", ""}, false, "argman.nothing_changed"},
+		{"a then yes", true, []string{"a", "yes"}, false, "argman.nothing_changed"},
+		{"b then n", true, []string{"b", "n"}, false, "argman.nothing_changed"},
+		{"no confirm, y", false, []string{"y"}, true, ""},
+		{"no confirm, n", false, []string{"n"}, false, "argman.nothing_changed"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := newWorld(t)
+			w.publish(t, appRelease{version: "0.2.0", breaking: breaking})
+			w.moveDB(t, "v0.1.0")
+			before := w.dbAt()
+			w.in.ConfirmUpdates, w.ask.script = c.confirm, c.script
+			_, err := appCmd(moveUpdate)(w.in)
+			asked := w.ask.asked[len(w.ask.asked)-1]
+			if asked != prompt || len(w.ask.asked) != len(c.script) {
+				t.Errorf("asked %q", w.ask.asked)
+			}
+			if c.moved != (w.apps.Current() == "0.2.0") || (c.id == "") != (err == nil) || err != nil && err.ID != c.id {
+				t.Errorf("app %s err %v", w.apps.Current(), err)
+			}
+			if !c.moved && (w.dbAt() != before || w.installed(t) != "0.1.0 current") {
+				t.Errorf("changed: db %s installed %s", w.dbAt(), w.installed(t))
+			}
+		})
+	}
+	// d never asks it.
+	w := newWorld(t)
+	w.publish(t, appRelease{version: "0.2.0", breaking: breaking})
+	w.ask.script = []string{"d"}
+	if _, err := appCmd(moveUpdate)(w.in); err != nil || len(w.ask.asked) != 1 {
+		t.Errorf("d: %v %v", err, w.ask.asked)
+	}
+	// No terminal cancels, even with confirm_updates off.
+	w.in.ConfirmUpdates = false
+	w.ask.err = models.NewAppError("tools.no_terminal", nil)
+	_, err := appCmd(moveUpdate)(w.in)
+	wantID(t, err, "argman.breaking_no_terminal")
+	if errman.Text(err) != `Nothing was changed. A breaking move needs a terminal to confirm, even with "confirm_updates": false.` || w.apps.Current() != "0.1.0" {
+		t.Errorf("%q", errman.Text(err))
+	}
+	// A breaking mark with no note.
+	w = newWorld(t)
+	w.publish(t, appRelease{version: "0.2.0", breaking: `{"breaking": true, "note": ""}`})
+	w.in.ConfirmUpdates, w.ask.script = false, []string{"n"}
+	appCmd(moveUpdate)(w.in)
+	if len(w.ask.asked) != 1 || w.ask.asked[0] != "Version 0.2.0 is marked as a breaking move. Continue? (y/n)" {
+		t.Errorf("asked %q", w.ask.asked)
+	}
+}
+
+func TestAppMoveErrors(t *testing.T) {
+	w := newWorld(t)
+	for name, in := range map[string]HandlerInput{
+		"no apps": {Ctx: ctx(), DBRepo: w.in.DBRepo, DBRepoFor: w.db, Ask: w.ask},
+		"no db":   {Ctx: ctx(), Apps: w.apps, DBRepoFor: w.db, Ask: w.ask},
+		"no for":  {Ctx: ctx(), Apps: w.apps, DBRepo: w.in.DBRepo, Ask: w.ask},
+		"no ask":  {Ctx: ctx(), Apps: w.apps, DBRepo: w.in.DBRepo, DBRepoFor: w.db},
+	} {
+		_, err := appCmd(moveUpdate)(in)
+		if err == nil || err.ID != "errman.internal" {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := runVersionList(HandlerInput{}); err == nil || err.ID != "errman.internal" {
+		t.Errorf("version-list: %v", err)
+	}
+
+	// A user.conf that cannot be used stops before anything is asked.
+	in := w.in
+	in.UsersErr = models.NewAppError("userman.conf_invalid", nil)
+	_, err := appCmd(moveUpdate)(in)
+	wantID(t, err, "userman.conf_invalid")
+	if len(w.ask.asked) != 0 {
+		t.Error("asked")
+	}
+
+	// A development run has no install folder.
+	in = w.in
+	in.Apps = &installman.Manager{}
+	_, err = appCmd(moveUpdate)(in)
+	wantID(t, err, "installman.not_installed")
+
+	// Versions that cannot be used.
+	for value, id := range map[string]string{"abc": "installman.bad_version", "9.9.9": "installman.not_found", "": "installman.bad_version"} {
+		in := w.in
+		in.Value = value
+		_, err := appCmd(moveSwitch)(in)
+		wantID(t, err, id)
+	}
+	// No releases folder.
+	in = w.in
+	in.Apps = &installman.Manager{Root: w.apps.Root, Running: "0.1.0", Source: installman.LocalReleases{Dir: "/nonexistent"}, GOOS: "linux", GOARCH: "amd64"}
+	_, err = appCmd(moveLatest)(in)
+	wantID(t, err, "tools.file_read")
+	// Nothing older to roll back to.
+	w2 := newWorld(t)
+	pkgman.OS_RemoveAll(pkgman.Path_filepath_Join(w2.releases, "v0.0.9"))
+	_, err = appCmd(moveRollback)(w2.in)
+	wantID(t, err, "installman.no_older")
+
+	// A tampered release is not installed, and nothing changes.
+	w3 := newWorld(t)
+	w3.publish(t, appRelease{version: "0.2.0", tamper: true})
+	before := w3.dbAt()
+	w3.ask.script = []string{"b"}
+	_, err = appCmd(moveUpdate)(w3.in)
+	if err == nil || w3.apps.Current() != "0.1.0" || w3.dbAt() != before || w3.installed(t) != "0.1.0 current" {
+		t.Errorf("tampered: %v app %s installed %s", err, w3.apps.Current(), w3.installed(t))
+	}
+}
+
+func TestDBOnlyFails(t *testing.T) {
+	// d runs the DB command as it is: offline, it fails and keeps the DB.
+	w := newWorld(t)
+	w.moveDB(t, "v0.1.0")
+	before := w.dbAt()
+	pkgman.OS_Rename(w.srcDir, w.srcDir+".away")
+	defer pkgman.OS_Rename(w.srcDir+".away", w.srcDir)
+	w.ask.script = []string{"d"}
+	_, err := appCmd(moveUpdate)(w.in)
+	wantID(t, err, "gitman.fetch_failed")
+	if w.dbAt() != before || w.apps.Current() != "0.1.0" {
+		t.Error("changed")
+	}
+	// Rollback has no network step, so it still works.
+	w.ask.script = []string{"d"}
+	if out, err := appCmd(moveRollback)(w.in); err != nil || !pkgman.Strings_HasPrefix(w.dbAt(), "v0.0.9 ") {
+		t.Errorf("rollback offline: %q %v", out, err)
+	}
+}
+
+func TestVersionList(t *testing.T) {
+	w := newWorld(t)
+	w.publish(t, appRelease{version: "0.3.0", breaking: `{"breaking": true, "note": "the conf layout changed"}`})
+	w.publish(t, appRelease{version: "0.4.0-rc.1"})
+	out, err := runVersionList(w.in)
+	want := []string{
+		"0.4.0-rc.1   available, pre-release",
+		"0.3.0        available, breaking: the conf layout changed",
+		"0.2.0        available",
+		"0.1.0        installed, current",
+		"0.0.9        available",
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range want {
+		if !pkgman.Strings_Contains(out, line) {
+			t.Errorf("missing %q in:\n%s", line, out)
+		}
+	}
+	if len(w.ask.asked) != 0 || len(w.dbAsk.asked) != 0 {
+		t.Error("version-list asked")
+	}
+	h, _ := FindInternal("version-list")
+	if run, _ := h.Handler(); run == nil {
+		t.Error("no handler")
 	}
 }
