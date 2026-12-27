@@ -469,3 +469,58 @@ func TestFindDefault(t *testing.T) {
 		wantID(t, err, "userman.conf_invalid")
 	}
 }
+
+func TestAddExpiredCert(t *testing.T) {
+	m := newManager(t)
+	m.Clock = fixedClock{testNow}
+	dir := t.TempDir()
+	keyFile, signer := sshKey(t, dir, "id", "")
+	old := sshCertAt(t, dir, "old-cert.pub", signer.PublicKey(), pkgman.SSH_UserCert, 0, unix(-60))
+	soon := sshCertAt(t, dir, "soon-cert.pub", signer.PublicKey(), pkgman.SSH_UserCert, unix(60), forever)
+
+	m.answer("", "key", keyFile, old, soon, old)
+	_, err := m.Add(ctx(), "alice")
+	wantID(t, err, "userman.too_many_tries")
+	if exists(m.Store.ConfFile) || exists(m.Store.keyPath("alice")) {
+		t.Error("something was saved")
+	}
+	screen := m.out.String()
+	if !pkgman.Strings_Contains(screen, "it expired on "+certDate(unix(-60))) ||
+		!pkgman.Strings_Contains(screen, "it is not valid until "+certDate(unix(60))) {
+		t.Errorf("screen:\n%s", screen)
+	}
+
+	// A refused one, then a good one: saved as usual.
+	good := sshCertAt(t, dir, "good-cert.pub", signer.PublicKey(), pkgman.SSH_UserCert, unix(-60), unix(3600))
+	m.answer("", "key", keyFile, old, good)
+	if _, err := m.Add(ctx(), "alice"); err != nil || m.load(t).Accounts["alice"].SSHCertFile != good {
+		t.Fatalf("good: %v", err)
+	}
+}
+
+func TestUpdateExpiredCert(t *testing.T) {
+	m := newManager(t)
+	m.Clock = fixedClock{testNow}
+	dir := t.TempDir()
+	keyFile, signer := sshKey(t, dir, "id", "")
+	cert := sshCertAt(t, dir, "cert.pub", signer.PublicKey(), pkgman.SSH_UserCert, 0, unix(3600))
+	m.answer("", "key", keyFile, cert)
+	if _, err := m.Add(ctx(), "alice"); err != nil {
+		t.Fatal(err)
+	}
+	saved := readText(t, m.Store.ConfFile)
+
+	// Two hours later the kept certificate has expired.
+	m.Clock = fixedClock{testNow.Add(2 * pkgman.Time_Hour)}
+	m.answer("", "", "", "", "", "")
+	_, err := m.Update(ctx(), "alice")
+	wantID(t, err, "userman.too_many_tries")
+	if readText(t, m.Store.ConfFile) != saved {
+		t.Error("user.conf changed")
+	}
+	// r drops the certificate instead.
+	m.answer("", "", "", "r")
+	if _, err := m.Update(ctx(), "alice"); err != nil || m.load(t).Accounts["alice"].SSHCertFile != "" {
+		t.Errorf("drop: %v", err)
+	}
+}

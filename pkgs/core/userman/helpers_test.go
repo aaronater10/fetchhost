@@ -187,6 +187,12 @@ func sshKey(t *testing.T, dir, name, pass string) (string, pkgman.SSH_Signer) {
 // sshCert writes a certificate for key, signed by a throwaway authority.
 func sshCert(t *testing.T, dir, name string, key pkgman.SSH_PublicKey, certType uint32, validBefore uint64) string {
 	t.Helper()
+	return sshCertAt(t, dir, name, key, certType, 0, validBefore)
+}
+
+// sshCertAt is sshCert with a start date too.
+func sshCertAt(t *testing.T, dir, name string, key pkgman.SSH_PublicKey, certType uint32, validAfter, validBefore uint64) string {
+	t.Helper()
 	_, caKey, err := pkgman.Crypto_ed25519_GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -196,7 +202,7 @@ func sshCert(t *testing.T, dir, name string, key pkgman.SSH_PublicKey, certType 
 		t.Fatal(err)
 	}
 	cert := &pkgman.SSH_Certificate{Key: key, CertType: certType, KeyId: "alice",
-		ValidPrincipals: []string{"alice"}, ValidBefore: validBefore}
+		ValidPrincipals: []string{"alice"}, ValidAfter: validAfter, ValidBefore: validBefore}
 	if err := cert.SignCert(pkgman.Crypto_rand_Reader, ca); err != nil {
 		t.Fatal(err)
 	}
@@ -238,3 +244,19 @@ func (m *testManager) load(t *testing.T) *UserConf {
 
 // forever is a certificate that never runs out.
 const forever = ^uint64(0)
+
+// fixedClock is a clock that stays at one time.
+type fixedClock struct{ t pkgman.Time_Time }
+
+func (c fixedClock) Now() pkgman.Time_Time { return c.t }
+
+// testNow is the time the certificate tests run at.
+var testNow = pkgman.Time_Unix(1780315200, 0) // 2026-06-01 12:00:00 UTC
+
+// unix is testNow moved by some seconds, as a certificate date.
+func unix(offset int64) uint64 { return uint64(testNow.Unix() + offset) }
+
+// certDate is how a certificate date is shown in messages.
+func certDate(v uint64) string {
+	return pkgman.Time_Unix(int64(v), 0).Format("2006-01-02 15:04:05")
+}

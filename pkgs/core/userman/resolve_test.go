@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	pkgman "fetchhost/pkgs"
+	"fetchhost/pkgs/core/errman"
 	"fetchhost/pkgs/core/models"
 )
 
@@ -184,4 +185,71 @@ func TestCopies(t *testing.T) {
 	if n := cloneAccount(Account{}); n.Secrets == nil {
 		t.Error("nil secrets not made")
 	}
+}
+
+func TestResolveCertDates(t *testing.T) {
+	m := newManager(t)
+	m.Clock = fixedClock{testNow}
+	dir := t.TempDir()
+	plain, signer := sshKey(t, dir, "id", "")
+	locked, lockedSigner := sshKey(t, dir, "locked", keyPass)
+	cert := func(name string, s pkgman.SSH_Signer, after, before uint64) string {
+		return sshCertAt(t, dir, name, s.PublicKey(), pkgman.SSH_UserCert, after, before)
+	}
+	notCert := pkgman.Path_filepath_Join(dir, "notes")
+	writeFile(t, notCert, "hello", 0o600)
+
+	uc := m.Store.Defaults()
+	uc.Settings.StoreKeyPassphrase = false // a locked key would be asked for
+	for name, a := range map[string]Account{
+		"old":   {Auth: models.AuthKey, SSHKeyFile: locked, SSHCertFile: cert("old.pub", lockedSigner, 0, unix(-60))},
+		"soon":  {Auth: models.AuthBoth, SSHKeyFile: plain, SSHCertFile: cert("soon.pub", signer, unix(60), forever)},
+		"good":  {Auth: models.AuthKey, SSHKeyFile: plain, SSHCertFile: cert("good.pub", signer, unix(-60), unix(60))},
+		"plain": {Auth: models.AuthKey, SSHKeyFile: plain},
+		"gone":  {Auth: models.AuthKey, SSHKeyFile: plain, SSHCertFile: pkgman.Path_filepath_Join(dir, "missing")},
+		"junk":  {Auth: models.AuthKey, SSHKeyFile: plain, SSHCertFile: notCert},
+	} {
+		m.addAccount(t, uc, name, a, nil)
+	}
+	m.addAccount(t, uc, "pw", Account{Auth: models.AuthPassword}, map[string]string{FieldPassword: alicePass})
+
+	for name, want := range map[string]struct{ id, date string }{
+		"old":  {"userman.cert_expired", certDate(unix(-60))},
+		"soon": {"userman.cert_not_yet_valid", certDate(unix(60))},
+	} {
+		m.answer()
+		_, err := m.Resolve(ctx(), uc, []models.Target{{Account: "good", Host: "web1"}, {Account: name, Host: "web2"}})
+		e := asAppError(t, err)
+		if e.ID != want.id || e.Args["account"] != name || e.Args["date"] != want.date || e.Args["path"] != uc.Accounts[name].SSHCertFile {
+			t.Fatalf("%s: got %s %v", name, e.ID, e.Args)
+		}
+		text := errman.Text(e)
+		for _, part := range []string{`"` + name + `"`, want.date, "fh user-update " + name} {
+			if !pkgman.Strings_Contains(text, part) {
+				t.Errorf("%s: message %q lacks %q", name, text, part)
+			}
+		}
+		if len(m.ask.asked) != 0 {
+			t.Errorf("%s: asked %v before stopping", name, m.ask.asked)
+		}
+	}
+
+	// Runs that use only other FH users go ahead. A certificate that
+	// cannot be read is left for the sign-in to report, as before.
+	targets := []models.Target{{Account: "good", Host: "web1"}, {Account: "plain", Host: "web1"},
+		{Account: "pw", Host: "web1"}, {Account: "gone", Host: "web1"}, {Account: "junk", Host: "web1"}}
+	res, err := m.Resolve(ctx(), uc, targets)
+	if err != nil || len(res.Creds) != 5 || res.Creds["good"].CertFile != uc.Accounts["good"].SSHCertFile {
+		t.Fatalf("others: %v", err)
+	}
+	res.Wipe()
+
+	// The same certificate once its time has come, and once it has passed.
+	m.Clock = fixedClock{testNow.Add(2 * pkgman.Time_Minute)}
+	m.answer(alicePass) // its password is not stored yet
+	if _, err := m.Resolve(ctx(), uc, []models.Target{{Account: "soon", Host: "web1"}}); err != nil {
+		t.Errorf("soon, later: %v", err)
+	}
+	_, err = m.Resolve(ctx(), uc, []models.Target{{Account: "good", Host: "web1"}})
+	wantID(t, err, "userman.cert_expired")
 }

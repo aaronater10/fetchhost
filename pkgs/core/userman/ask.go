@@ -16,6 +16,14 @@ type Manager struct {
 	Ask        models.Prompter
 	Out        pkgman.IO_Writer
 	AppVersion string
+	Clock      models.Clock // nil = the system clock
+}
+
+func (m *Manager) now() pkgman.Time_Time {
+	if m.Clock != nil {
+		return m.Clock.Now()
+	}
+	return pkgman.Time_Now()
 }
 
 func (m *Manager) say(lines ...string) {

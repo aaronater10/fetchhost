@@ -45,7 +45,7 @@ func loadSigner(path string, passphrase models.Secret) (pkgman.SSH_Signer, error
 }
 
 // checkCert makes sure path is an OpenSSH user certificate for signer's key.
-func checkCert(path string, signer pkgman.SSH_Signer) error {
+func checkCert(path string, signer pkgman.SSH_Signer, now pkgman.Time_Time) error {
 	line, err := pkgman.OS_ReadFile(path)
 	if err != nil {
 		return models.NewAppError("userman.cert_bad", nil).With("path", path).With("reason", "it could not be read")
@@ -61,7 +61,62 @@ func checkCert(path string, signer pkgman.SSH_Signer) error {
 	if string(cert.Key.Marshal()) != string(signer.PublicKey().Marshal()) {
 		return models.NewAppError("userman.cert_bad", nil).With("path", path).With("reason", "it was made for a different key")
 	}
+	switch why, date := certDates(cert, now); why {
+	case certExpired:
+		return models.NewAppError("userman.cert_bad", nil).With("path", path).With("reason", "it expired on "+date)
+	case certNotYet:
+		return models.NewAppError("userman.cert_bad", nil).With("path", path).With("reason", "it is not valid until "+date)
+	}
 	return nil
+}
+
+// checkCertDates is the check before a run: an FH user's certificate must be
+// valid now. A file that cannot be read as a certificate is left for the
+// sign-in to report.
+func checkCertDates(account, path string, now pkgman.Time_Time) error {
+	line, err := pkgman.OS_ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	pub, _, _, _, err := pkgman.SSH_ParseAuthorizedKey(line)
+	cert, ok := pub.(*pkgman.SSH_Certificate)
+	if err != nil || !ok {
+		return nil
+	}
+	switch why, date := certDates(cert, now); why {
+	case certExpired:
+		return models.NewAppError("userman.cert_expired", nil).With("account", account).With("path", path).With("date", date)
+	case certNotYet:
+		return models.NewAppError("userman.cert_not_yet_valid", nil).With("account", account).With("path", path).With("date", date)
+	}
+	return nil
+}
+
+const (
+	certExpired = "expired"
+	certNotYet  = "not yet valid"
+)
+
+// certDates says whether cert can be used at now, as ssh decides it: from
+// its start second, up to but not including its end second. It returns ""
+// when it can, else why not and the date that applies.
+func certDates(cert *pkgman.SSH_Certificate, now pkgman.Time_Time) (string, string) {
+	t := uint64(max(now.Unix(), 0))
+	switch {
+	case t < cert.ValidAfter:
+		return certNotYet, certTime(cert.ValidAfter)
+	case cert.ValidBefore != pkgman.SSH_CertTimeInfinity && t >= cert.ValidBefore:
+		return certExpired, certTime(cert.ValidBefore)
+	}
+	return "", ""
+}
+
+// certTime shows a certificate date in local time, as the log does.
+func certTime(v uint64) string {
+	if v > 1<<63-1 {
+		return "a date too far ahead to show"
+	}
+	return pkgman.Time_Unix(int64(v), 0).Format("2006-01-02 15:04:05")
 }
 
 // keyAnswer is what the key questions gave.
@@ -150,7 +205,7 @@ func (m *Manager) askCert(ctx pkgman.Context_Context, current string, signer pkg
 		if signer == nil {
 			return pkgman.Path_filepath_Clean(path), nil // checked when the key can be opened
 		}
-		if err := checkCert(path, signer); err != nil {
+		if err := checkCert(path, signer, m.now()); err != nil {
 			m.say(sayError(err))
 			continue
 		}

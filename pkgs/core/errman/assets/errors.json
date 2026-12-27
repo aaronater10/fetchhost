@@ -387,6 +387,14 @@
         "title": "Certificate not usable",
         "msg": ["The certificate \"{path}\" cannot be used: {reason}"]
     },
+    "userman.cert_expired": {
+        "title": "Certificate expired",
+        "msg": ["The certificate of FH user \"{account}\" expired on {date} (\"{path}\"). Get a new certificate, then run: fh user-update {account}"]
+    },
+    "userman.cert_not_yet_valid": {
+        "title": "Certificate not valid yet",
+        "msg": ["The certificate of FH user \"{account}\" is not valid until {date} (\"{path}\"). Wait until then, or run: fh user-update {account}"]
+    },
     "userman.too_many_tries": {
         "title": "Too many tries",
         "msg": ["Stopped after too many tries. Nothing was changed"]

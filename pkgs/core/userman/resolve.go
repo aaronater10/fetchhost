@@ -104,6 +104,11 @@ func (m *Manager) credentials(ctx pkgman.Context_Context, uc *UserConf, name str
 		if a.SSHKeyFile == "" {
 			return c, a, models.NewAppError("userman.key_file_unset", nil).With("account", name)
 		}
+		if a.SSHCertFile != "" {
+			if err := checkCertDates(name, a.SSHCertFile, m.now()); err != nil {
+				return c, a, err
+			}
+		}
 		var err error
 		if locked, err = keyNeedsPassphrase(a.SSHKeyFile); err != nil {
 			return c, a, err

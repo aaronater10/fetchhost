@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	pkgman "fetchhost/pkgs"
+	"fetchhost/pkgs/core/errman"
 	"fetchhost/pkgs/core/models"
 )
 
@@ -54,7 +55,7 @@ func TestCheckCert(t *testing.T) {
 	_, signer := sshKey(t, dir, "k", "")
 	_, other := sshKey(t, dir, "o", "")
 	good := sshCert(t, dir, "good-cert.pub", signer.PublicKey(), pkgman.SSH_UserCert, forever)
-	if err := checkCert(good, signer); err != nil {
+	if err := checkCert(good, signer, pkgman.Time_Now()); err != nil {
 		t.Errorf("good: %v", err)
 	}
 	pub := pkgman.Path_filepath_Join(dir, "k.pub")
@@ -66,7 +67,7 @@ func TestCheckCert(t *testing.T) {
 		pkgman.Path_filepath_Join(dir, "k"): "it is not an OpenSSH certificate",
 		pkgman.Path_filepath_Join(dir, "missing"): "it could not be read",
 	} {
-		e := asAppError(t, checkCert(path, signer))
+		e := asAppError(t, checkCert(path, signer, pkgman.Time_Now()))
 		if e.ID != "userman.cert_bad" || e.Args["reason"] != reason || e.Args["path"] != path {
 			t.Errorf("%s: %s %v", pkgman.Path_filepath_Base(path), e.ID, e.Args)
 		}
@@ -165,5 +166,54 @@ func TestSayError(t *testing.T) {
 	}
 	if got := sayError(models.NewAppError("userman.too_many_tries", nil)); got == "" || pkgman.Strings_Contains(got, "userman.") {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestCertDates(t *testing.T) {
+	dir := t.TempDir()
+	_, signer := sshKey(t, dir, "k", "")
+	_, other := sshKey(t, dir, "o", "")
+	cases := []struct {
+		name          string
+		after, before uint64
+		reason        string // "" = usable
+	}{
+		{"valid now", unix(-100), unix(100), ""},
+		{"no end date", 0, forever, ""},
+		{"starts this second", unix(0), unix(100), ""},
+		{"ends next second", unix(-100), unix(1), ""},
+		{"ends this second", unix(-100), unix(0), "it expired on " + certDate(unix(0))},
+		{"expired", unix(-1000), unix(-1), "it expired on " + certDate(unix(-1))},
+		{"long expired", 0, 1000, "it expired on " + certDate(1000)},
+		{"not valid yet", unix(1), unix(1000), "it is not valid until " + certDate(unix(1))},
+		{"far ahead", unix(86400), forever, "it is not valid until " + certDate(unix(86400))},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			path := sshCertAt(t, dir, "cert.pub", signer.PublicKey(), pkgman.SSH_UserCert, c.after, c.before)
+			err := checkCert(path, signer, testNow)
+			if c.reason == "" {
+				if err != nil {
+					t.Fatalf("refused: %v", err)
+				}
+				return
+			}
+			e := asAppError(t, err)
+			if e.ID != "userman.cert_bad" || e.Args["reason"] != c.reason || e.Args["path"] != path {
+				t.Fatalf("got %s %v", e.ID, e.Args)
+			}
+			if text := errman.Text(e); !pkgman.Strings_Contains(text, path) || !pkgman.Strings_Contains(text, c.reason) {
+				t.Errorf("message %q", text)
+			}
+		})
+	}
+	// The older checks come first and keep their reasons.
+	host := sshCertAt(t, dir, "host.pub", signer.PublicKey(), pkgman.SSH_HostCert, 0, unix(-1))
+	if e := asAppError(t, checkCert(host, signer, testNow)); e.Args["reason"] != "it is a host certificate, not a user certificate" {
+		t.Errorf("host: %v", e.Args)
+	}
+	wrong := sshCertAt(t, dir, "wrong.pub", other.PublicKey(), pkgman.SSH_UserCert, unix(1), forever)
+	if e := asAppError(t, checkCert(wrong, signer, testNow)); e.Args["reason"] != "it was made for a different key" {
+		t.Errorf("other key: %v", e.Args)
 	}
 }

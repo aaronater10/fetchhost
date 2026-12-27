@@ -584,6 +584,7 @@ var (
 
 const (
 	SSH_UserCert          = ssh.UserCert
+	SSH_CertTimeInfinity  = ssh.CertTimeInfinity
 	SSH_HostCert          = ssh.HostCert
 	SSH_ECHO              = ssh.ECHO
 	SSH_OPOST             = ssh.OPOST
