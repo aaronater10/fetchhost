@@ -57,7 +57,7 @@ func NewGitHub(apiBase, repo, appVersion string, connect, total pkgman.Time_Dura
 				return pkgman.Errors_New("too many redirects")
 			}
 			if !g.hostOK(req.URL.Scheme, req.URL.Hostname()) {
-				return pkgman.Errors_New("redirected to a host that is not allowed: " + req.URL.Hostname())
+				return &redirectRefused{url: req.URL.Scheme + "://" + req.URL.Host + req.URL.EscapedPath()}
 			}
 			return nil
 		},
@@ -211,21 +211,28 @@ func resetTime(s string) string {
 }
 
 // netError says in plain words why a request failed.
+// redirectRefused is a redirect to an address that is not allowed. The url
+// leaves out the query, which can hold a download token.
+type redirectRefused struct{ url string }
+
+func (e *redirectRefused) Error() string { return "redirect to an address that is not allowed" }
+
 func netError(ctx pkgman.Context_Context, host string, err error) *models.AppError {
 	var dns *pkgman.Net_DNSError
 	var nerr pkgman.Net_Error
+	var refused *redirectRefused
 	reason := "the connection failed"
 	switch {
 	case ctx.Err() != nil:
 		reason = "it was stopped"
+	case pkgman.Errors_As(err, &refused):
+		return models.NewAppError("installman.host_not_allowed", nil).With("url", refused.url)
 	case pkgman.Errors_As(err, &dns):
 		reason = "the address could not be found (offline or no DNS)"
 	case pkgman.Errors_Is(err, pkgman.Syscall_ECONNREFUSED):
 		reason = "the connection was refused"
 	case pkgman.Errors_As(err, &nerr) && nerr.Timeout():
 		reason = "it took too long"
-	case pkgman.Strings_Contains(err.Error(), "not allowed"):
-		reason = "it was sent to a host that is not allowed"
 	}
 	return models.NewAppError("installman.download_failed", nil).With("host", host).With("reason", reason)
 }

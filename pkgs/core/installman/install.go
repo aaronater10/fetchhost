@@ -19,6 +19,10 @@ const tmpAge = pkgman.Time_Hour
 
 const smokeTimeout = 15 * pkgman.Time_Second
 
+// smokeWaitDelay is how long the output may stay open after the app has
+// exited or been stopped.
+const smokeWaitDelay = pkgman.Time_Second
+
 // Install downloads, checks and installs version v into app/<v>. It does
 // nothing when v is installed already. It never changes app/current. On any
 // failure the download is deleted and the current install is untouched.
@@ -207,7 +211,15 @@ func smokeTest(ctx pkgman.Context_Context, path, v string) *models.AppError {
 	cmd := pkgman.OS_exec_CommandContext(ctx, path, "version")
 	cmd.Env = []string{VersionCheckEnv + "=1"}
 	cmd.Dir = pkgman.Path_filepath_Dir(path)
+	// The app runs in its own process group, so a timeout stops anything it
+	// started too, and a child left holding the output cannot keep us here.
+	cmd.SysProcAttr = &pkgman.Syscall_SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return pkgman.Syscall_Kill(-cmd.Process.Pid, pkgman.Syscall_SIGKILL) }
+	cmd.WaitDelay = smokeWaitDelay
 	out, err := cmd.Output()
+	if ctx.Err() != nil || pkgman.Errors_Is(err, pkgman.OS_exec_ErrWaitDelay) {
+		pkgman.Syscall_Kill(-cmd.Process.Pid, pkgman.Syscall_SIGKILL)
+	}
 	got := pkgman.Strings_TrimSpace(string(out))
 	if err != nil || got != "fetchhost: "+v {
 		reason := "it reported " + pkgman.Strconv_Quote(firstLine(got))

@@ -180,7 +180,7 @@ func TestBreaking(t *testing.T) {
 	cases := map[string]models.BreakingInfo{
 		"0.5.0": {Breaking: true, Note: "listed in the app's breaking versions"},
 		"0.2.0": {Breaking: true, Note: "saved note"},
-		"0.3.0": {},
+		"0.3.0": {Unknown: true}, // no saved file and no release to read it from
 		"0.4.0": {Breaking: true, Note: "signed note"},
 	}
 	for v, want := range cases {
@@ -215,7 +215,7 @@ func TestList(t *testing.T) {
 	needShell(t)
 	key := newKey(t)
 	m, rel := newManager(t, key)
-	install(t, m, "0.1.0", "0.1.0", "")
+	install(t, m, "0.1.0", "0.1.0", `{"breaking": false, "note": ""}`)
 	install(t, m, "0.2.0", "0.2.0", `{"breaking": true, "note": "saved note"}`)
 	setCurrent(t, m, "0.1.0")
 	publish(t, rel, key, release{version: "0.2.0"})
@@ -244,7 +244,8 @@ func TestList(t *testing.T) {
 func TestListOffline(t *testing.T) {
 	needShell(t)
 	m, _ := newManager(t, newKey(t))
-	install(t, m, "0.1.0", "0.1.0", "")
+	install(t, m, "0.1.0", "0.1.0", `{"breaking": false, "note": ""}`)
+	install(t, m, "0.2.0", "0.2.0", "") // no saved file and no network
 	setCurrent(t, m, "0.1.0")
 	m.Source = &fakeSource{err: models.NewAppError("installman.download_failed", nil).With("host", "example.com").With("reason", "it took too long")}
 	text, err := m.List(ctx())
@@ -252,9 +253,9 @@ func TestListOffline(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := listLines(text)
-	if len(lines) != 4 || lines[1] != "0.1.0: installed, current" ||
-		!pkgman.Strings_HasPrefix(lines[3], "Could not check for published versions (") ||
-		!pkgman.Strings_HasSuffix(lines[3], "), so only installed versions are listed.") {
+	if len(lines) != 5 || lines[1] != "0.2.0: installed, breaking: unknown" || lines[2] != "0.1.0: installed, current" ||
+		!pkgman.Strings_HasPrefix(lines[4], "Could not check for published versions (") ||
+		!pkgman.Strings_HasSuffix(lines[4], "), so only installed versions are listed.") {
 		t.Errorf("got:\n%s", text)
 	}
 
@@ -263,4 +264,134 @@ func TestListOffline(t *testing.T) {
 	if text, err := m.List(ctx()); err != nil || text != "No app versions found." {
 		t.Errorf("empty list: %q %v", text, err)
 	}
+}
+
+// writeSaved sets the breaking.json saved in an installed version's folder;
+// "-" removes it.
+func writeSaved(t *testing.T, m *Manager, v, data string) {
+	t.Helper()
+	path := m.appDir(v, models.AppBreakingFile)
+	pkgman.OS_Remove(path)
+	if data != "-" {
+		if err := pkgman.OS_WriteFile(path, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestBreakingSavedFile(t *testing.T) {
+	needShell(t)
+	signed := `{"breaking": true, "note": "signed note"}`
+
+	t.Run("good saved file is used without the release", func(t *testing.T) {
+		m, _ := newManager(t, newKey(t))
+		m.Source = &fakeSource{err: models.NewAppError("installman.download_failed", nil)}
+		install(t, m, "0.2.0", "0.2.0", `{"breaking": false, "note": ""}`)
+		install(t, m, "0.3.0", "0.3.0", `{"breaking": true, "note": "saved note"}`)
+		if got, err := m.Breaking(ctx(), "0.2.0"); err != nil || got != (models.BreakingInfo{}) {
+			t.Errorf("0.2.0: %+v %v", got, err)
+		}
+		if got, err := m.Breaking(ctx(), "0.3.0"); err != nil || got != (models.BreakingInfo{Breaking: true, Note: "saved note"}) {
+			t.Errorf("0.3.0: %+v %v", got, err)
+		}
+	})
+
+	for name, saved := range map[string]string{"missing": "-", "damaged": `{"breaking": tr`, "empty": ""} {
+		t.Run(name+" file is read again from the release", func(t *testing.T) {
+			key := newKey(t)
+			m, rel := newManager(t, key)
+			install(t, m, "0.2.0", "0.2.0", "")
+			writeSaved(t, m, "0.2.0", saved)
+			publish(t, rel, key, release{version: "0.2.0", breaking: signed})
+
+			got, err := m.Breaking(ctx(), "0.2.0")
+			if err != nil || got != (models.BreakingInfo{Breaking: true, Note: "signed note"}) {
+				t.Fatalf("got %+v %v", got, err)
+			}
+			data, rerr := pkgman.OS_ReadFile(m.appDir("0.2.0", models.AppBreakingFile))
+			info, perr := models.ParseBreaking(data)
+			if rerr != nil || perr != nil || info != got {
+				t.Errorf("re-saved file %q: %v %v", data, rerr, perr)
+			}
+			if mode := fileModeOf(t, m.appDir("0.2.0", models.AppBreakingFile)); mode != fileMode {
+				t.Errorf("re-saved mode %o, want %o", mode, fileMode)
+			}
+			if left := entries(t, pkgman.Path_filepath_Join(m.Root, tmpDirName)); len(left) != 0 {
+				t.Errorf("tmp/ holds %v", left)
+			}
+		})
+
+		t.Run(name+" file with the release unavailable is unknown", func(t *testing.T) {
+			key := newKey(t)
+			for why, setup := range map[string]func(m *Manager, rel string){
+				"offline": func(m *Manager, rel string) {
+					m.Source = &fakeSource{err: models.NewAppError("installman.download_failed", nil)}
+				},
+				"not there":   func(m *Manager, rel string) {},
+				"bad release": func(m *Manager, rel string) { publish(t, rel, key, release{version: "0.2.0", badSig: true}) },
+			} {
+				m, rel := newManager(t, key)
+				install(t, m, "0.2.0", "0.2.0", "")
+				writeSaved(t, m, "0.2.0", saved)
+				setup(m, rel)
+				got, err := m.Breaking(ctx(), "0.2.0")
+				if err != nil || got != (models.BreakingInfo{Unknown: true}) {
+					t.Errorf("%s: got %+v %v, want unknown", why, got, err)
+				}
+			}
+		})
+	}
+
+	t.Run("a failed re-save still gives the result", func(t *testing.T) {
+		key := newKey(t)
+		m, rel := newManager(t, key)
+		install(t, m, "0.2.0", "0.2.0", "")
+		writeSaved(t, m, "0.2.0", "-")
+		publish(t, rel, key, release{version: "0.2.0", breaking: signed})
+		dir := m.appDir("0.2.0")
+		pkgman.OS_Chmod(dir, 0o555)
+		t.Cleanup(func() { pkgman.OS_Chmod(dir, 0o755) })
+		if pkgman.OS_WriteFile(pkgman.Path_filepath_Join(dir, "probe"), nil, 0o644) == nil {
+			t.Skip("folder permissions are not enforced for this user")
+		}
+		got, err := m.Breaking(ctx(), "0.2.0")
+		if err != nil || got != (models.BreakingInfo{Breaking: true, Note: "signed note"}) {
+			t.Errorf("got %+v %v", got, err)
+		}
+	})
+
+	t.Run("a version that is not installed is unchanged", func(t *testing.T) {
+		key := newKey(t)
+		m, rel := newManager(t, key)
+		publish(t, rel, key, release{version: "0.4.0", badSig: true})
+		_, err := m.Breaking(ctx(), "0.4.0")
+		wantID(t, err, "installman.signature_bad")
+		_, err = m.Breaking(ctx(), "0.5.0")
+		wantID(t, err, "installman.not_found")
+	})
+}
+
+func TestListUnknown(t *testing.T) {
+	needShell(t)
+	m, _ := newManager(t, newKey(t))
+	install(t, m, "0.1.0", "0.1.0", `{"breaking": false, "note": ""}`)
+	install(t, m, "0.2.0", "0.2.0", "")
+	setCurrent(t, m, "0.1.0")
+	text, err := m.List(ctx())
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := listLines(text)
+	if len(lines) < 3 || lines[1] != "0.2.0: installed, breaking: unknown" || lines[2] != "0.1.0: installed, current" {
+		t.Errorf("got:\n%s", text)
+	}
+}
+
+func fileModeOf(t *testing.T, path string) pkgman.IO_fs_FileMode {
+	t.Helper()
+	info, err := pkgman.OS_Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return info.Mode().Perm()
 }

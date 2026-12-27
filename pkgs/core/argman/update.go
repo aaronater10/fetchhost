@@ -110,9 +110,11 @@ func runAppMove(in HandlerInput, mv appMove) (string, *models.AppError) {
 	if berr != nil {
 		return "", berr
 	}
-	if info.Breaking {
+	if info.Breaking || info.Unknown {
 		prompt := "Version " + to + " is marked as a breaking move. Continue? (y/n)"
-		if info.Note != "" {
+		if info.Unknown {
+			prompt = "Version " + to + " may be a breaking move (its saved breaking information could not be read). Continue? (y/n)"
+		} else if info.Note != "" {
 			prompt = "What breaks: " + info.Note + "\n" + prompt
 		}
 		yes, aerr := in.Ask.AskYesNo(in.Ctx, prompt)

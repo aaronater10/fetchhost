@@ -4,6 +4,7 @@ import (
 	"fetchhost/pkgs"
 	"fetchhost/pkgs/core/errman"
 	"fetchhost/pkgs/core/models"
+	"fetchhost/pkgs/core/tools"
 )
 
 // Manager installs and switches app versions in one install root.
@@ -130,21 +131,38 @@ func (m *Manager) Find(ctx pkgman.Context_Context, spec string) (string, *models
 // Breaking says whether moving to v is marked as breaking. An installed
 // version uses the breaking.json saved at install; any other is read from
 // its release and checked against the signed list. The app conf list counts
-// too.
+// too. When an installed version's saved file is missing or damaged, it is
+// read again from the release and saved; if that fails too, the answer is
+// Unknown, with no error.
 func (m *Manager) Breaking(ctx pkgman.Context_Context, v string) (models.BreakingInfo, *models.AppError) {
 	for _, b := range m.NavBreak {
 		if Normalize(b) == v {
 			return models.BreakingInfo{Breaking: true, Note: "listed in the app's breaking versions"}, nil
 		}
 	}
-	if m.isInstalled(v) {
-		if data, err := pkgman.OS_ReadFile(m.appDir(v, models.AppBreakingFile)); err == nil {
-			if info, perr := models.ParseBreaking(data); perr == nil {
-				return info, nil
-			}
-		}
-		return models.BreakingInfo{}, nil
+	if !m.isInstalled(v) {
+		return m.signedBreaking(ctx, v)
 	}
+	saved := m.appDir(v, models.AppBreakingFile)
+	if data, err := pkgman.OS_ReadFile(saved); err == nil {
+		if info, perr := models.ParseBreaking(data); perr == nil {
+			return info, nil
+		}
+	}
+	info, err := m.signedBreaking(ctx, v)
+	if err != nil {
+		return models.BreakingInfo{Unknown: true}, nil
+	}
+	// Best effort: the checked answer is used even if it cannot be saved.
+	if data, jerr := pkgman.JSON_Marshal(info); jerr == nil {
+		tools.WriteFileAtomic(saved, data, fileMode)
+	}
+	return info, nil
+}
+
+// signedBreaking reads breaking.json from v's release and checks it against
+// the signed list.
+func (m *Manager) signedBreaking(ctx pkgman.Context_Context, v string) (models.BreakingInfo, *models.AppError) {
 	rel, err := m.release(ctx, v)
 	if err != nil {
 		return models.BreakingInfo{}, err
@@ -216,6 +234,8 @@ func (m *Manager) List(ctx pkgman.Context_Context) (string, *models.AppError) {
 			state := pkgman.Strings_Join(r.state, ", ")
 			if info, berr := m.Breaking(ctx, r.version); berr != nil {
 				state += ", breaking info not verified"
+			} else if info.Unknown {
+				state += ", breaking: unknown"
 			} else if info.Breaking {
 				state += ", breaking: " + info.Note
 			}

@@ -216,3 +216,55 @@ func TestSmokeReason(t *testing.T) {
 		t.Errorf("the app saw more than the check variable: %v", e.Args)
 	}
 }
+
+// childGone waits a little for a process to be gone; a killed child may
+// need a moment to be reaped.
+func childGone(t *testing.T, dir string) bool {
+	t.Helper()
+	data, err := pkgman.OS_ReadFile(pkgman.Path_filepath_Join(dir, "child.pid"))
+	if err != nil {
+		t.Fatalf("the test app did not start its child: %v", err)
+	}
+	pid, err := pkgman.Strconv_Atoi(pkgman.Strings_TrimSpace(string(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 40; i++ {
+		if pkgman.Syscall_Kill(pid, 0) != nil {
+			return true
+		}
+		pkgman.Time_Sleep(pkgman.Time_Second / 20)
+	}
+	pkgman.Syscall_Kill(pid, pkgman.Syscall_SIGKILL) // do not leave it running
+	return false
+}
+
+func TestSmokeKillsChildren(t *testing.T) {
+	needShell(t)
+	scripts := map[string]string{
+		// The app hangs, and its background child holds the output open.
+		"hanging app": "#!/bin/sh\nsleep 8 &\necho $! > child.pid\nsleep 8\n",
+		// The app answers and exits, but its child keeps the output open.
+		"app that leaves a child": "#!/bin/sh\nsleep 8 &\necho $! > child.pid\necho \"fetchhost: 0.2.0\"\n",
+	}
+	for name, script := range scripts {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			app := pkgman.Path_filepath_Join(dir, binaryName)
+			writeExe(t, app, script)
+			deadline := pkgman.Time_Second / 2
+			c, cancel := pkgman.Context_WithTimeout(ctx(), deadline)
+			defer cancel()
+			start := pkgman.Time_Now()
+			e := smokeTest(c, app, "0.2.0")
+			took := pkgman.Time_Since(start)
+			wantID(t, e, "installman.smoke_failed")
+			if took > deadline+2*pkgman.Time_Second {
+				t.Errorf("took %v", took)
+			}
+			if !childGone(t, dir) {
+				t.Error("the background child is still running")
+			}
+		})
+	}
+}

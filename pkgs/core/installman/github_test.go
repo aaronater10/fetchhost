@@ -90,7 +90,7 @@ func TestNetErrorAndTooLarge(t *testing.T) {
 		{ctx(), &pkgman.Net_DNSError{Err: "no such host", Name: "example.com"}, "the address could not be found (offline or no DNS)"},
 		{ctx(), pkgman.Syscall_ECONNREFUSED, "the connection was refused"},
 		{ctx(), timeoutErr{}, "it took too long"},
-		{ctx(), pkgman.Errors_New("redirected to a host that is not allowed: example.com"), "it was sent to a host that is not allowed"},
+		{ctx(), pkgman.Errors_New("redirected to a host that is not allowed: example.com"), "the connection failed"}, // text is not matched
 		{ctx(), pkgman.Errors_New("boom"), "the connection failed"},
 	}
 	for _, c := range cases {
@@ -101,7 +101,15 @@ func TestNetErrorAndTooLarge(t *testing.T) {
 		}
 	}
 
-	e := tooLarge("fetchhost_0.2.0_linux_amd64.tar.gz", 100<<20)
+	// The refused redirect is found by its type, also when wrapped.
+	refused := &pkgman.Net_url_Error{Op: "Get", URL: "https://github.com/x", Err: &redirectRefused{url: "https://example.com/y"}}
+	e := netError(ctx(), "github.com", refused)
+	wantID(t, e, "installman.host_not_allowed")
+	if e.Args["url"] != "https://example.com/y" {
+		t.Errorf("args %v", e.Args)
+	}
+
+	e = tooLarge("fetchhost_0.2.0_linux_amd64.tar.gz", 100<<20)
 	wantID(t, e, "installman.too_large")
 	if e.Args["file"] != "fetchhost_0.2.0_linux_amd64.tar.gz" || e.Args["limit"] != "100 MB" {
 		t.Errorf("args %v", e.Args)
@@ -257,7 +265,9 @@ func TestGitHubDownload(t *testing.T) {
 		case "/dl/moved":
 			pkgman.Net_http_Redirect(w, r, "/dl/small", 302)
 		case "/dl/away":
-			pkgman.Net_http_Redirect(w, r, "https://example.com/file", 302)
+			pkgman.Net_http_Redirect(w, r, "https://example.com/file?token=x", 302)
+		case "/dl/plain":
+			pkgman.Net_http_Redirect(w, r, pkgman.Strings_Replace(base, "https:", "http:", 1)+"/dl/small", 302)
 		case "/dl/loop":
 			pkgman.Net_http_Redirect(w, r, "/dl/loop", 302)
 		default:
@@ -280,10 +290,16 @@ func TestGitHubDownload(t *testing.T) {
 	wantID(t, g.Download(ctx(), asset("/dl/small", 0), &pkgman.Bytes_Buffer{}, 9), "installman.too_large")   // sent length
 	wantID(t, g.Download(ctx(), asset("/dl/stream", 0), &pkgman.Bytes_Buffer{}, 4000), "installman.too_large")
 
+	// A refused redirect names where it was sent, without the query.
 	e := g.Download(ctx(), asset("/dl/away", 0), &pkgman.Bytes_Buffer{}, 10)
-	wantID(t, e, "installman.download_failed")
-	if e.Args["reason"] != "it was sent to a host that is not allowed" {
+	wantID(t, e, "installman.host_not_allowed")
+	if e.Args["url"] != "https://example.com/file" {
 		t.Errorf("redirect away: %v", e.Args)
+	}
+	e = g.Download(ctx(), asset("/dl/plain", 0), &pkgman.Bytes_Buffer{}, 10)
+	wantID(t, e, "installman.host_not_allowed")
+	if !pkgman.Strings_HasPrefix(e.Args["url"], "http://") {
+		t.Errorf("redirect over http: %v", e.Args)
 	}
 	e = g.Download(ctx(), asset("/dl/loop", 0), &pkgman.Bytes_Buffer{}, 10)
 	wantID(t, e, "installman.download_failed")

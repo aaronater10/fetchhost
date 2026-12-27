@@ -45,6 +45,7 @@ type ReleaseSource interface {
 type BreakingInfo struct {
 	Breaking bool   `json:"breaking"`
 	Note     string `json:"note"` // one short line saying what breaks
+	Unknown  bool   `json:"-"`    // the information could not be read or checked
 }
 
 // ParseBreaking reads breaking.json strictly: both fields, nothing else, and

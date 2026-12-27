@@ -311,6 +311,7 @@ type (
 	Net_http_Response       = http.Response
 	Net_http_ResponseWriter = http.ResponseWriter
 	Net_http_HandlerFunc    = http.HandlerFunc
+	Net_url_Error           = url.Error
 )
 
 // os
@@ -360,6 +361,7 @@ type (
 // os/exec (runs a freshly installed app once to check it)
 var (
 	OS_exec_CommandContext = exec.CommandContext
+	OS_exec_ErrWaitDelay   = exec.ErrWaitDelay
 )
 
 // os/signal
@@ -462,6 +464,7 @@ type (
 // syscall
 var (
 	Syscall_Access = syscall.Access
+	Syscall_Kill   = syscall.Kill
 )
 
 type (
@@ -476,6 +479,7 @@ const (
 
 	Syscall_SIGINT  = syscall.SIGINT
 	Syscall_SIGTERM = syscall.SIGTERM
+	Syscall_SIGKILL = syscall.SIGKILL
 )
 
 // text/tabwriter
