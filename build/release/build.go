@@ -16,10 +16,12 @@ type target struct{ goos, goarch string }
 
 var targets = []target{{"linux", "amd64"}, {"linux", "arm64"}, {"darwin", "amd64"}, {"darwin", "arm64"}}
 
-// builder compiles the app, and checks a build this machine can run.
+// builder compiles the app, checks a build this machine can run, and gives the
+// licenses of the other software in it.
 type builder interface {
 	Build(version string, t target, path string) error
 	Check(version, path string) error
+	Licenses(t target) (string, error)
 }
 
 // build makes one archive for each target, plus breaking.json, in a new folder.
@@ -63,8 +65,12 @@ func build(version, dir string, b builder, out pkgman.IO_Writer) error {
 		if err != nil {
 			return err
 		}
+		others, err := b.Licenses(t)
+		if err != nil {
+			return err
+		}
 		name := models.AppArchiveName(version, t.goos, t.goarch)
-		data, err := archive(app, license)
+		data, err := archive(app, []byte(string(license)+"\n"+others))
 		if err != nil {
 			return err
 		}
@@ -79,7 +85,7 @@ func build(version, dir string, b builder, out pkgman.IO_Writer) error {
 	return pkgman.OS_WriteFile(pkgman.Path_filepath_Join(dir, models.AppBreakingFile), info, 0o644)
 }
 
-// archive packs the program and the license, and nothing else.
+// archive packs the program and the license file, and nothing else.
 func archive(app, license []byte) ([]byte, error) {
 	var buf pkgman.Bytes_Buffer
 	gz := pkgman.Compress_gzip_NewWriter(&buf)
@@ -111,11 +117,17 @@ func archive(app, license []byte) ([]byte, error) {
 // goBuild builds with the go command.
 type goBuild struct{}
 
-func (goBuild) Build(version string, t target, path string) error {
-	cmd := pkgman.OS_exec_CommandContext(pkgman.Context_Background(), "go", "build", "-trimpath",
-		"-ldflags", "-s -w -X main.version="+version+" -X main.release=true", "-o", path, ".")
+// goCommand prepares a go command for one target.
+func goCommand(t target, args ...string) *pkgman.OS_exec_Cmd {
+	cmd := pkgman.OS_exec_CommandContext(pkgman.Context_Background(), "go", args...)
 	cmd.Env = append(pkgman.OS_Environ(), "GOOS="+t.goos, "GOARCH="+t.goarch, "CGO_ENABLED=0")
 	cmd.Stderr = pkgman.OS_Stderr
+	return cmd
+}
+
+func (goBuild) Build(version string, t target, path string) error {
+	cmd := goCommand(t, "build", "-trimpath",
+		"-ldflags", "-s -w -X main.version="+version+" -X main.release=true", "-o", path, ".")
 	if err := cmd.Run(); err != nil {
 		return pkgman.Errors_New("the " + t.goos + "/" + t.goarch + " build failed: " + err.Error())
 	}

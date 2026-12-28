@@ -26,7 +26,7 @@ func newKey(t *testing.T) key {
 
 // scripts stands in for the go command: each build is a small script that
 // reports its version.
-type scripts struct{ buildErr, checkErr error }
+type scripts struct{ buildErr, checkErr, licenseErr error }
 
 func (s scripts) Build(version string, _ target, path string) error {
 	if s.buildErr != nil {
@@ -35,6 +35,9 @@ func (s scripts) Build(version string, _ target, path string) error {
 	return pkgman.OS_WriteFile(path, []byte("#!/bin/sh\necho 'fetchhost: "+version+"'\n"), 0o755)
 }
 func (s scripts) Check(string, string) error { return s.checkErr }
+func (s scripts) Licenses(t target) (string, error) {
+	return "licenses for " + t.goos + "-" + t.goarch + "\n", s.licenseErr
+}
 
 func join(parts ...string) string { return pkgman.Path_filepath_Join(parts...) }
 
@@ -185,7 +188,7 @@ func TestSignRefuses(t *testing.T) {
 func TestBuildFails(t *testing.T) {
 	t.Chdir("../..")
 	boom := pkgman.Errors_New("boom")
-	for name, b := range map[string]scripts{"build": {buildErr: boom}, "check": {checkErr: boom}} {
+	for name, b := range map[string]scripts{"build": {buildErr: boom}, "check": {checkErr: boom}, "licenses": {licenseErr: boom}} {
 		if err := build("0.2.0", join(t.TempDir(), "d"), b, quiet); err == nil || err.Error() != "boom" {
 			t.Errorf("%s: %v", name, err)
 		}

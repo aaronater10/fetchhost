@@ -377,6 +377,8 @@ var (
 	OS_exec_ErrWaitDelay   = exec.ErrWaitDelay
 )
 
+type OS_exec_Cmd = exec.Cmd
+
 // os/signal
 var (
 	OS_signal_NotifyContext = signal.NotifyContext
