@@ -34,9 +34,9 @@ jobs:
       - name: Test
         if: runner.os != 'Linux'
         run: go test -count=1 ./...
-      - name: Test with coverage
+      - name: Test with coverage and the race detector
         if: runner.os == 'Linux'
-        run: go test -count=1 -coverprofile=cover.out ./...
+        run: go test -race -count=1 -coverprofile=cover.out ./...
       - name: Coverage report
         if: runner.os == 'Linux'
         run: go tool cover -html=cover.out -o cover.html
