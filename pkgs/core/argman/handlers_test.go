@@ -155,6 +155,15 @@ func TestHelpAndVersion(t *testing.T) {
 	if err != nil || !pkgman.Strings_Contains(out, "db-update") || !pkgman.Strings_Contains(out, "/x/db") {
 		t.Errorf("help without DB: %q %v", out, err)
 	}
+	// A name it cannot look up gives the DB's own error, not "does not exist".
+	for _, name := range []string{"inodes", "Disk", "version,inodes"} {
+		if _, err := run(t, "help", HandlerInput{DBError: dbErr, Value: name}); err != dbErr {
+			t.Errorf("help %s without DB: %v", name, err)
+		}
+	}
+	if out, err := run(t, "help", HandlerInput{DBError: dbErr, Value: "version"}); err != nil || !pkgman.Strings_Contains(out, "version") {
+		t.Errorf("help version without DB: %q %v", out, err)
+	}
 
 	out, err = run(t, "version", HandlerInput{AppVersion: "0.1.0", DB: db})
 	if err != nil || !pkgman.Strings_Contains(out, "0.1.0") || !pkgman.Strings_Contains(out, "0.4.0") {

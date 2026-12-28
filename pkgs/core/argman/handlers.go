@@ -124,7 +124,11 @@ func runHelp(in HandlerInput) (string, *models.AppError) {
 	for _, c := range internalCmds {
 		help.Internal = append(help.Internal, menuman.InternalEntry{Name: c.Name, Help: c.Help, IsFormat: c.DocOnly})
 	}
-	return menuman.Help(help)
+	text, err := menuman.Help(help)
+	if err != nil && err.ID == "argman.cmd_not_exist" && in.DB == nil && in.DBError != nil {
+		return "", in.DBError // the name may be in the DB that did not load
+	}
+	return text, err
 }
 
 // runVersion shows the DB version from fetchhost.fhdb when the DB loaded.
