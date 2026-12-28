@@ -54,7 +54,6 @@ var handlers = map[string]Handler{
 	"user-default":    users(func(in HandlerInput) (string, error) { return in.Users.SetDefault(in.Value) }),
 
 	"update":           appCmd(moveUpdate),
-	"version-latest":   appCmd(moveLatest),
 	"version-rollback": appCmd(moveRollback),
 	"version-switch":   appCmd(moveSwitch),
 	"version-list":     runVersionList,

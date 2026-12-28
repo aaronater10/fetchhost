@@ -14,14 +14,12 @@ type appMove struct {
 	prune  bool        // remove old versions afterwards
 	dbMove gitman.Move // the matching DB command
 	verb   string      // "update", "roll back", "switch"
-	does   string      // "updates", "rolls back", "switches"
 }
 
 var (
-	moveUpdate   = appMove{"update", true, gitman.MoveUpdate, "update", "updates"}
-	moveLatest   = appMove{"version-latest", true, gitman.MoveUpdate, "update", "updates"}
-	moveRollback = appMove{"version-rollback", false, gitman.MoveRollback, "roll back", "rolls back"}
-	moveSwitch   = appMove{"version-switch", false, gitman.MoveSwitch, "switch", "switches"}
+	moveUpdate   = appMove{"update", true, gitman.MoveUpdate, "update"}
+	moveRollback = appMove{"version-rollback", false, gitman.MoveRollback, "roll back"}
+	moveSwitch   = appMove{"version-switch", false, gitman.MoveSwitch, "switch"}
 )
 
 func appCmd(mv appMove) Handler {
@@ -56,7 +54,7 @@ func runAppMove(in HandlerInput, mv appMove) (string, *models.AppError) {
 	var to string
 	var err *models.AppError
 	switch mv.name {
-	case "update", "version-latest":
+	case "update":
 		to, err = apps.Newest(in.Ctx)
 	case "version-rollback":
 		to, err = apps.Previous(in.Ctx)
@@ -168,7 +166,7 @@ func question(mv appMove, from, to, dbSpec string) string {
 		gitman.MoveUpdate: "fh db-update", gitman.MoveRollback: "fh db-rollback", gitman.MoveSwitch: "fh db-switch " + dbSpec,
 	}[mv.dbMove]
 	return pkgman.Strings_Join([]string{
-		"This " + mv.does + " the fetchhost app from " + from + " to " + to + ". It does not change the DB.",
+		"This can " + mv.verb + " the fetchhost app from " + from + " to " + to + ", the DB, or both.",
 		"What do you want to " + mv.verb + "?",
 		"  a) the app, to " + to,
 		"  d) the DB only (same as \"" + dbCmd + "\")",

@@ -32,7 +32,6 @@ var internalCmds = []InternalCmd{
 		Help: "Install a downloaded release into a new folder (default ./fh_client)"},
 	{Name: "update", Help: "Update the app to the newest release"},
 	{Name: "version-list", Help: "List installed and available app versions"},
-	{Name: "version-latest", Help: "Switch to the newest app version"},
 	{Name: "version-rollback", Help: "Switch to the previous app version"},
 	{Name: "version-switch", Args: ArgRequired, Help: "Switch to a given app version"},
 	{Name: "init", Help: "Run first-time setup"},
