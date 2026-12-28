@@ -6,6 +6,7 @@ import (
 	_ "embed"
 
 	pkgman "fetchhost/pkgs"
+	"fetchhost/pkgs/core/tools"
 )
 
 //go:embed assets/text.tmpl
@@ -46,6 +47,11 @@ func ConfirmSensitive() string {
 // VersionText shows the app and DB versions. An empty db means it was not loaded.
 func VersionText(app, db string) string {
 	return render("version", struct{ App, DB string }{app, db})
+}
+
+// Installed is shown after a first install, with what to do next.
+func Installed(version, folder string) string {
+	return render("installed", struct{ Version, Folder, Quoted string }{version, folder, tools.ShellQuote(folder)})
 }
 
 // General joins a title and message parts, as in "Bad args: ...".

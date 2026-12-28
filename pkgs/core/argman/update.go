@@ -210,6 +210,7 @@ var PlainErrors = map[string]bool{
 	"argman.nothing_changed":      true,
 	"argman.confirm_no_terminal":  true,
 	"argman.breaking_no_terminal": true,
+	"argman.install_no_terminal":  true,
 }
 
 func say(out pkgman.IO_Writer, lines ...string) {

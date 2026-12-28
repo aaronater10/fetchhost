@@ -44,6 +44,16 @@ fetchhost: {{.App}}
 DB: {{if .DB}}{{.DB}}{{else}}not loaded{{end}}
 {{- end}}
 
+{{define "installed" -}}
+Installed fetchhost {{.Version}} in {{.Folder}}
+
+Next steps:
+  1. Put "fh" on your PATH. Add this line to your shell's startup file, and run
+     it once now:
+       export PATH="$PATH":{{.Quoted}}
+  2. Run "fh init" to set up your first FH user.
+{{- end}}
+
 {{define "title" -}}
 fetchhost: {{.Names}} command{{if .Plural}}s{{end}}
 {{- end}}

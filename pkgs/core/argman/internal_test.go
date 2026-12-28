@@ -8,7 +8,7 @@ import (
 
 func TestInternalCommands(t *testing.T) {
 	want := map[string]ArgRule{
-		"help": ArgOptional, "version": ArgNone, "update": ArgNone, "version-list": ArgNone, "version-latest": ArgNone,
+		"help": ArgOptional, "version": ArgNone, "install": ArgOptional, "update": ArgNone, "version-list": ArgNone, "version-latest": ArgNone,
 		"version-rollback": ArgNone, "version-switch": ArgRequired, "init": ArgNone, "init-shortcut": ArgNone,
 		"user-add": ArgRequired, "user-update": ArgOptional, "user-reset": ArgOptional, "user-remove": ArgRequired,
 		"user-remove-all": ArgNone, "user-list": ArgNone, "user-default": ArgRequired,
@@ -99,7 +99,7 @@ func TestHandlerTable(t *testing.T) {
 			t.Errorf("handler %q has no command", name)
 		}
 	}
-	if pkgman.Strings_Join(PlainErrorNames(), ",") != "argman.breaking_no_terminal,argman.confirm_no_terminal,argman.nothing_changed" {
+	if pkgman.Strings_Join(PlainErrorNames(), ",") != "argman.breaking_no_terminal,argman.confirm_no_terminal,argman.install_no_terminal,argman.nothing_changed" {
 		t.Errorf("plain %v", PlainErrorNames())
 	}
 }

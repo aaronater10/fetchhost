@@ -7,6 +7,12 @@ import (
 
 const confName = "fetchhost.conf"
 
+// ParseConf reads and checks an app conf, for tools that work with it.
+func ParseConf(data []byte) (models.Conf, *models.AppError) {
+	c, _, err := parseConf(data)
+	return c, err
+}
+
 // parseConf decodes the built-in conf strictly (unknown keys fail) and checks
 // its values.
 func parseConf(data []byte) (models.Conf, Modes, *models.AppError) {

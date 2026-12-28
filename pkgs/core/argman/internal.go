@@ -28,6 +28,8 @@ var internalCmds = []InternalCmd{
 	{Name: "help", Args: ArgOptional, NeedsDB: true,
 		Help: "Show help for sections, commands, or \"all\""},
 	{Name: "version", Help: "Show the app and database versions"},
+	{Name: "install", Args: ArgOptional,
+		Help: "Install a downloaded release into a new folder (default ./fh_client)"},
 	{Name: "update", Help: "Update the app to the newest release"},
 	{Name: "version-list", Help: "List installed and available app versions"},
 	{Name: "version-latest", Help: "Switch to the newest app version"},

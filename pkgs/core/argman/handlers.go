@@ -26,6 +26,7 @@ type HandlerInput struct {
 
 	// App version commands.
 	Apps           *installman.Manager
+	Setup          *installman.Setup                       // the first install
 	DBRepoFor      func(appVersion string) *gitman.Manager // DB checks against another app version
 	ConfirmUpdates bool                                    // ask app or DB before update and version-*
 	KeepPrevious   int                                     // older versions kept after an upgrade
@@ -40,6 +41,7 @@ type Handler func(in HandlerInput) (string, *models.AppError)
 var handlers = map[string]Handler{
 	"help":    runHelp,
 	"version": runVersion,
+	"install": runInstall,
 
 	"init":            users(func(in HandlerInput) (string, error) { return in.Users.Init(in.Ctx) }),
 	"init-shortcut":   shortcut,

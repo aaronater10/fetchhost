@@ -15,6 +15,7 @@ type Options struct {
 	Conf       []byte // the built-in fetchhost.conf
 	AppVersion string // the app version from main
 	DevRoot    string // folder of fh.go; used in a development run
+	Release    bool   // a published build: it only runs installed
 
 	// EnsureDB downloads the DB when its folder is missing. Nil only
 	// reports a missing DB.
@@ -33,6 +34,14 @@ const (
 const (
 	devInstallRootEnv = "FH_DEV_INSTALL_ROOT"
 	devReleasesEnv    = "FH_DEV_RELEASES"
+)
+
+// Development overrides that add one public key (base64 ed25519) to the keys
+// the app trusts, so test releases and test DBs can be signed with a local
+// key. They are ignored by an installed copy.
+const (
+	devAppKeyEnv = "FH_DEV_APP_KEY"
+	devDBKeyEnv  = "FH_DEV_DB_KEY"
 )
 
 // Modes are the file modes the user folder is kept at.
@@ -58,6 +67,9 @@ type Env struct {
 	DBBranch      string
 	CheckDBRecord bool             // check the signed record on load: always for an installed copy
 	DBSetupErr    *models.AppError // the DB could not be downloaded at start
+
+	AppKeys []string // public keys that may sign app releases
+	DBKeys  []string // public keys that may sign the DB
 
 	AppRoot     string // install root the app version commands change; "" in a development run
 	ReleasesDir string // local test releases in place of GitHub (development only)
@@ -86,7 +98,7 @@ func Init(opts Options) (*Env, *models.AppError) {
 	env := &Env{AppVersion: opts.AppVersion, Log: errman.Default()}
 
 	// 1. Install root or development root.
-	if err := findRoot(env, opts.DevRoot); err != nil {
+	if err := findRoot(env, opts.DevRoot, opts.Release); err != nil {
 		return nil, err
 	}
 
@@ -124,7 +136,8 @@ func Init(opts Options) (*Env, *models.AppError) {
 	// 5. User config and first run.
 	loadUserConf(env)
 
-	// 6. DB folder and app updates.
+	// 6. Signing keys, DB folder and app updates.
+	setKeys(env)
 	checkDB(env, opts.EnsureDB)
 	setAppUpdates(env)
 
@@ -194,6 +207,28 @@ func removeOldTemps(env *Env) {
 			errman.Warn("Could not remove leftover temporary files in " + dir)
 		}
 	}
+}
+
+// setKeys sets the trusted signing keys. Only a development run may add one.
+func setKeys(env *Env) {
+	env.AppKeys = withDevKey(tools.AppPublicKeys, devAppKeyEnv, env.Installed)
+	env.DBKeys = withDevKey(tools.DBPublicKeys, devDBKeyEnv, env.Installed)
+}
+
+// withDevKey returns a copy of keys, plus the one in the variable name.
+func withDevKey(keys []string, name string, installed bool) []string {
+	out := append([]string(nil), keys...)
+	key := pkgman.Strings_TrimSpace(pkgman.OS_Getenv(name))
+	if installed || key == "" {
+		return out
+	}
+	raw, err := pkgman.Encoding_base64_StdEncoding.DecodeString(key)
+	if err != nil || len(raw) != pkgman.Crypto_ed25519_PublicKeySize {
+		errman.Warn(name + " is not a public key (base64, 32 bytes), so it is not used")
+		return out
+	}
+	errman.Debug("development signing key from " + name)
+	return append(out, key)
 }
 
 // setDBRepo picks the DB repo and whether its signed record is checked. A

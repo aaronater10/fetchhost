@@ -27,6 +27,10 @@ import (
 // -ldflags "-X main.version=1.2.3".
 var version = "0.1.0"
 
+// release marks a published build. The release pipeline sets it with
+// -ldflags "-X main.release=true"; a plain go run or go build leaves it empty.
+var release = ""
+
 //go:embed conf/fetchhost.conf
 var embeddedConf []byte
 
@@ -43,10 +47,25 @@ func run() int {
 	}
 	defer errman.Close()
 
+	// Installing needs no setup, and it is all a release build can do (with
+	// version and help) until it is installed.
+	exe, root, ferr := boot.FindInstall()
+	cmd, value, early, err := argman.Early(pkgman.OS_Args[1:], release != "" && root == "")
+	if err != nil {
+		return errman.Report(err)
+	}
+	if early {
+		if ferr != nil {
+			return errman.Report(models.NewAppError("errman.internal", ferr))
+		}
+		return runEarly(cmd, value, &installman.Setup{Exe: exe, Version: version, Installed: root != ""})
+	}
+
 	env, err := boot.Init(boot.Options{
 		Conf:       embeddedConf,
 		AppVersion: version,
 		DevRoot:    sourceDir(),
+		Release:    release != "",
 		EnsureDB: func(env *boot.Env) *models.AppError {
 			return dbManager(env, env.AppVersion).Install(pkgman.Context_Background())
 		},
@@ -73,7 +92,7 @@ func run() int {
 
 	// From here Ctrl-C stops the run cleanly. Before this it just ends the app,
 	// so reading stdin can always be stopped.
-	ctx, stop := pkgman.OS_signal_NotifyContext(pkgman.Context_Background(), pkgman.Syscall_SIGINT, pkgman.Syscall_SIGTERM)
+	ctx, stop := untilStopped()
 	defer stop()
 
 	users := &userman.Manager{
@@ -87,6 +106,44 @@ func run() int {
 		return runInternal(ctx, env, users, cmd, raw.TargetArg)
 	}
 	return runOnHosts(ctx, env, users, raw, action)
+}
+
+// untilStopped gives a context that ends on Ctrl-C.
+func untilStopped() (pkgman.Context_Context, pkgman.Context_CancelFunc) {
+	return pkgman.OS_signal_NotifyContext(pkgman.Context_Background(), pkgman.Syscall_SIGINT, pkgman.Syscall_SIGTERM)
+}
+
+// runEarly runs install, version or help without the user folder or the DB.
+func runEarly(cmd argman.InternalCmd, value string, setup *installman.Setup) int {
+	if err := cmd.CheckArg(value); err != nil {
+		return errman.Report(err)
+	}
+	handler, ok := cmd.Handler()
+	if !ok {
+		return errman.Report(models.NewAppError("argman.not_ready", nil).With("item", cmd.Name))
+	}
+	ctx, stop := untilStopped()
+	defer stop()
+	text, err := handler(argman.HandlerInput{
+		Value: value, DBError: models.NewAppError("installman.install_first", nil), AppVersion: version,
+		Ctx: ctx, Setup: setup, Ask: tools.Terminal{}, Out: pkgman.OS_Stderr,
+	})
+	if err != nil {
+		return handlerError(ctx, err)
+	}
+	return printSegments([]models.OutputSegment{{Text: text + "\n", Stream: models.StreamStdout}})
+}
+
+// handlerError shows why an internal command failed.
+func handlerError(ctx pkgman.Context_Context, err *models.AppError) int {
+	if ctx.Err() != nil {
+		return interrupted()
+	}
+	if argman.PlainErrors[err.ID] {
+		pkgman.Fmt_Fprintln(pkgman.OS_Stderr, errman.Text(err))
+		return models.ExitError
+	}
+	return errman.Report(err)
 }
 
 // runInternal runs a command built into the app. A DB that does not load is
@@ -117,14 +174,7 @@ func runInternal(ctx pkgman.Context_Context, env *boot.Env, users *userman.Manag
 		Out:            pkgman.OS_Stderr,
 	})
 	if err != nil {
-		if ctx.Err() != nil {
-			return interrupted()
-		}
-		if argman.PlainErrors[err.ID] {
-			pkgman.Fmt_Fprintln(pkgman.OS_Stderr, errman.Text(err))
-			return models.ExitError
-		}
-		return errman.Report(err)
+		return handlerError(ctx, err)
 	}
 	if cmd.Name == "help" && env.NeedsSetup {
 		text = menuman.NoFHUsers() + "\n\n" + text
@@ -292,7 +342,7 @@ func loadDB(env *boot.Env) (*dbman.DB, *models.AppError) {
 	}
 	opts := dbOptions(env)
 	if env.CheckDBRecord {
-		opts.Integrity = dbman.Integrity(env.StateDir, env.Conf.General.Files, tools.DBPublicKeys)
+		opts.Integrity = dbman.Integrity(env.StateDir, env.Conf.General.Files, env.DBKeys)
 	}
 	return dbman.Load(opts)
 }
@@ -327,7 +377,7 @@ func dbManager(env *boot.Env, appVersion string) *gitman.Manager {
 		Repo:        gitman.NewRepo(env.DBDir, env.DBRepoURL, env.DBBranch, managed),
 		DBDir:       env.DBDir,
 		Managed:     managed,
-		Keys:        tools.DBPublicKeys,
+		Keys:        env.DBKeys,
 		AppVersion:  appVersion,
 		Schema:      env.Conf.General.SupportedDBSchema,
 		StateDir:    env.StateDir,
@@ -359,7 +409,7 @@ func appManager(env *boot.Env) *installman.Manager {
 		Root:        env.AppRoot,
 		Running:     env.AppVersion,
 		Source:      source,
-		Keys:        tools.AppPublicKeys,
+		Keys:        env.AppKeys,
 		GOOS:        pkgman.Runtime_GOOS,
 		GOARCH:      pkgman.Runtime_GOARCH,
 		MaxDownload: int64(u.MaxDownloadMB) << 20,

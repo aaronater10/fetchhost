@@ -133,7 +133,8 @@ var (
 )
 
 type (
-	Context_Context = context.Context
+	Context_CancelFunc = context.CancelFunc
+	Context_Context    = context.Context
 )
 
 // crypto/aes, crypto/cipher, crypto/rand, crypto/sha256
@@ -331,6 +332,7 @@ var (
 	OS_Chtimes     = os.Chtimes
 	OS_CreateTemp  = os.CreateTemp
 	OS_MkdirTemp   = os.MkdirTemp
+	OS_Environ     = os.Environ
 	OS_Executable  = os.Executable
 	OS_Exit        = os.Exit
 	OS_Getenv      = os.Getenv
@@ -427,12 +429,13 @@ var (
 
 // strconv
 var (
-	Strconv_Atoi      = strconv.Atoi
-	Strconv_Itoa      = strconv.Itoa
-	Strconv_Quote     = strconv.Quote
-	Strconv_Unquote   = strconv.Unquote
-	Strconv_ParseUint = strconv.ParseUint
-	Strconv_ParseInt  = strconv.ParseInt
+	Strconv_Atoi       = strconv.Atoi
+	Strconv_FormatBool = strconv.FormatBool
+	Strconv_Itoa       = strconv.Itoa
+	Strconv_Quote      = strconv.Quote
+	Strconv_Unquote    = strconv.Unquote
+	Strconv_ParseUint  = strconv.ParseUint
+	Strconv_ParseInt   = strconv.ParseInt
 )
 
 // strings

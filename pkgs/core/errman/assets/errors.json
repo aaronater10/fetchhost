@@ -479,6 +479,22 @@
             "so it cannot change app versions. Use an installed copy, or a new release"
         ]
     },
+    "installman.install_first": {
+        "title": "Not installed yet",
+        "msg": ["This fetchhost release is not installed yet. Run \"./fetchhost install\" first, or \"./fetchhost install <folder>\" to choose where"]
+    },
+    "installman.already_installed": {
+        "title": "Already installed",
+        "msg": ["This fetchhost is an installed copy already ({path}). To install another one, run \"install\" from an unpacked release. Nothing was changed"]
+    },
+    "installman.setup_folder_used": {
+        "title": "Folder already in use",
+        "msg": ["\"{path}\" exists and is not an empty folder. Choose a new folder: ./fetchhost install <folder>. Nothing was changed"]
+    },
+    "installman.setup_failed": {
+        "title": "Install failed",
+        "msg": ["fetchhost could not be installed in \"{path}\". What was made there was removed again"]
+    },
     "installman.not_found": {
         "title": "Version not found",
         "msg": ["fetchhost {version} was not found among the releases or the installed versions. Run \"fh version-list\" to see them"]
@@ -574,6 +590,10 @@
     "argman.confirm_no_terminal": {
         "title": "",
         "msg": ["Nothing was changed. This needs a terminal to confirm, or set \"confirm_updates\": false in user.conf."]
+    },
+    "argman.install_no_terminal": {
+        "title": "",
+        "msg": ["Nothing was changed. Run install in a terminal, because it asks before it makes the folder."]
     },
     "argman.breaking_no_terminal": {
         "title": "",
