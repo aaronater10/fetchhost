@@ -453,6 +453,55 @@ func TestBreakingQuestion(t *testing.T) {
 	}
 }
 
+// A breaking version that a move passes over is shown, in both directions.
+func TestBreakingInBetween(t *testing.T) {
+	w := newWorld(t)
+	w.publish(t, appRelease{version: "0.2.0", breaking: `{"breaking": true, "note": "the conf layout changed"}`})
+	w.publish(t, appRelease{version: "0.3.0"})
+	w.publish(t, appRelease{version: "0.4.0", breaking: `{"breaking": true, "note": ""}`})
+	w.in.ConfirmUpdates = false
+	const list = "  0.2.0, breaking: the conf layout changed\n"
+	step := func(mv appMove, value, answer, want, at string) {
+		t.Helper()
+		w.in.Value = value
+		w.ask.asked, w.ask.script = nil, []string{answer}
+		appCmd(mv)(w.in)
+		if got := pkgman.Strings_Join(w.ask.asked, "|"); got != want || w.apps.Current() != at {
+			t.Errorf("%s %s: asked %q, now at %s", mv.name, value, got, w.apps.Current())
+		}
+	}
+	up := "This move passes:\n" + list + "Continue? (y/n)"
+	step(moveSwitch, "0.3.0", "n", up, "0.1.0")
+	step(moveSwitch, "0.3.0", "y", up, "0.3.0")
+	step(moveSwitch, "0.1.0", "n", "Going back to 0.1.0 undoes:\n"+list+"Continue? (y/n)", "0.3.0")
+	step(moveSwitch, "0.1.0", "y", "Going back to 0.1.0 undoes:\n"+list+"Continue? (y/n)", "0.1.0")
+	step(moveUpdate, "", "y", "This move passes:\n"+list+"  0.4.0, breaking\nContinue? (y/n)", "0.4.0")
+
+	// One in between that cannot be read is shown too.
+	w = newWorld(t)
+	w.publish(t, appRelease{version: "0.2.0"})
+	w.publish(t, appRelease{version: "0.3.0"})
+	pkgman.OS_Remove(pkgman.Path_filepath_Join(w.releases, "v0.2.0", models.AppSumsSigFile))
+	w.in.ConfirmUpdates = false
+	step(moveUpdate, "", "n", "This move passes:\n  0.2.0, may be breaking (it could not be checked)\nContinue? (y/n)", "0.1.0")
+}
+
+// Offline, a move between installed versions still works, and says that not
+// every version in between could be checked.
+func TestBreakingOffline(t *testing.T) {
+	w := newWorld(t)
+	w.installApp(t, "0.0.9")
+	w.apps.Source = installman.LocalReleases{Dir: "/nonexistent"}
+	var out pkgman.Strings_Builder
+	w.in.ConfirmUpdates, w.in.Out = false, &out
+	if _, err := appCmd(moveRollback)(w.in); err != nil || w.apps.Current() != "0.0.9" || len(w.ask.asked) != 0 {
+		t.Errorf("%v at %s asked %v", err, w.apps.Current(), w.ask.asked)
+	}
+	if !pkgman.Strings_Contains(out.String(), "The list of releases could not be read, so only installed versions were checked for breaking changes.") {
+		t.Errorf("printed %q", out.String())
+	}
+}
+
 func TestAppMoveErrors(t *testing.T) {
 	w := newWorld(t)
 	for name, in := range map[string]HandlerInput{

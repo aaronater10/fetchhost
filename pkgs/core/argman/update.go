@@ -4,6 +4,7 @@ import (
 	pkgman "fetchhost/pkgs"
 	"fetchhost/pkgs/core/errman"
 	"fetchhost/pkgs/core/gitman"
+	"fetchhost/pkgs/core/installman"
 	"fetchhost/pkgs/core/models"
 )
 
@@ -106,17 +107,15 @@ func runAppMove(in HandlerInput, mv appMove) (string, *models.AppError) {
 		}
 	}
 
-	info, berr := apps.Breaking(in.Ctx, to)
+	crossed, complete, berr := apps.Crossed(in.Ctx, from, to)
 	if berr != nil {
 		return "", berr
 	}
-	if info.Breaking || info.Unknown {
-		prompt := "Version " + to + " is marked as a breaking move. Continue? (y/n)"
-		if info.Unknown {
-			prompt = "Version " + to + " may be a breaking move (its saved breaking information could not be read). Continue? (y/n)"
-		} else if info.Note != "" {
-			prompt = "What breaks: " + info.Note + "\n" + prompt
-		}
+	if !complete {
+		say(in.Out, "The list of releases could not be read, so only installed versions were checked for breaking changes.")
+	}
+	if len(crossed) > 0 {
+		prompt := breakingQuestion(crossed, from, to)
 		yes, aerr := in.Ask.AskYesNo(in.Ctx, prompt)
 		if aerr != nil {
 			return "", askError(aerr, "argman.breaking_no_terminal")
@@ -177,6 +176,34 @@ func question(mv appMove, from, to, dbSpec string) string {
 		"  n) nothing, cancel",
 		"Choose (a/d/b/n):",
 	}, "\n")
+}
+
+// breakingQuestion names the breaking versions a move passes.
+func breakingQuestion(crossed []installman.CrossedVersion, from, to string) string {
+	if len(crossed) == 1 && crossed[0].Version == to {
+		info := crossed[0].Info
+		switch {
+		case info.Unknown:
+			return "Version " + to + " may be a breaking move (its saved breaking information could not be read). Continue? (y/n)"
+		case info.Note != "":
+			return "What breaks: " + info.Note + "\nVersion " + to + " is marked as a breaking move. Continue? (y/n)"
+		}
+		return "Version " + to + " is marked as a breaking move. Continue? (y/n)"
+	}
+	lines := []string{"This move passes:"}
+	if compareVersions(to, from) < 0 {
+		lines[0] = "Going back to " + to + " undoes:"
+	}
+	for _, c := range crossed {
+		line := "  " + c.Version + ", breaking"
+		if c.Info.Unknown {
+			line = "  " + c.Version + ", may be breaking (it could not be checked)"
+		} else if c.Info.Note != "" {
+			line += ": " + c.Info.Note
+		}
+		lines = append(lines, line)
+	}
+	return pkgman.Strings_Join(append(lines, "Continue? (y/n)"), "\n")
 }
 
 // runDBMove runs a DB command exactly as it works on its own.
