@@ -206,14 +206,16 @@ func TestSmokeReason(t *testing.T) {
 	if e.Args["reason"] != "it reported \""+pkgman.Strings_Repeat("x", 80)+"\"" || e.Args["version"] != "0.2.0" {
 		t.Errorf("reason %q", e.Args["reason"])
 	}
-	// The app gets only the version check variable. env shows what was
-	// passed, less PWD, which the shell sets itself.
-	if _, err := pkgman.OS_Stat("/usr/bin/env"); err != nil {
-		return
-	}
-	writeExe(t, app, "#!/bin/sh\necho \"fetchhost: $(/usr/bin/env -u PWD)\"\n")
-	if e := smokeTest(ctx(), app, VersionCheckEnv+"=1"); e != nil {
-		t.Errorf("the app saw more than the check variable: %v", e.Args)
+}
+
+// The new app must not see the user's own variables, such as tokens.
+func TestSmokeHidesEnvironment(t *testing.T) {
+	needShell(t)
+	t.Setenv("FH_TEST_LEAK", "leaked")
+	app := pkgman.Path_filepath_Join(t.TempDir(), binaryName)
+	writeExe(t, app, "#!/bin/sh\necho \"fetchhost: $FH_VERSION_CHECK$FH_TEST_LEAK\"\n")
+	if e := smokeTest(ctx(), app, "1"); e != nil { // prints "1leaked" on a leak
+		t.Errorf("the app saw the user's variables: %v", e.Args)
 	}
 }
 

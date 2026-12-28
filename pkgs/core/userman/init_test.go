@@ -238,7 +238,11 @@ func TestShortcut(t *testing.T) {
 	}
 	type dirs struct{ home, local, bin string }
 	newHome := func(t *testing.T) dirs {
-		h := t.TempDir()
+		// The temp folder can be behind a link, as on macOS.
+		h, err := pkgman.Path_filepath_EvalSymlinks(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
 		return dirs{h, pkgman.Path_filepath_Join(h, ".local", "bin"), pkgman.Path_filepath_Join(h, "bin")}
 	}
 	linkTo := func(t *testing.T, link string) string {
