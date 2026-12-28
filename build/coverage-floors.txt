@@ -1,0 +1,8 @@
+# Lowest test coverage allowed, in percent. Floors are raised, never lowered.
+overall              70
+pkgs/core/tools      85
+pkgs/core/installman 85
+pkgs/core/gitman     85
+pkgs/core/userman    85
+pkgs/core/argman     85
+pkgs/core/dbman      85
