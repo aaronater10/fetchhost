@@ -1,0 +1,188 @@
+# Builds, signs and publishes a release when a version tag is pushed.
+# Only the publish job can reach the signing key, after the owner approves it.
+# A patch for an older version line needs a second approval, and its commit
+# comes from that line's own branch, such as release-0.1.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: check the tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+      version: ${{ steps.release.outputs.version }}
+      prerelease: ${{ steps.release.outputs.prerelease }}
+      older: ${{ steps.release.outputs.older }}
+      newest: ${{ steps.release.outputs.newest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # The version must be one step above what is published. This also refuses
+      # a release that still trusts a development test key.
+      - name: Check the version and the public keys
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft | not) | .tag_name' > "$RUNNER_TEMP/published.txt"
+          go run ./build/release check "$TAG" "$RUNNER_TEMP/published.txt" > "$RUNNER_TEMP/release.txt"
+          cat "$RUNNER_TEMP/release.txt"
+          cat "$RUNNER_TEMP/release.txt" >> "$GITHUB_OUTPUT"
+      - name: The tagged commit must be on the right branch
+        id: commit
+        env:
+          BRANCH: ${{ steps.release.outputs.branch }}
+          OLDER: ${{ steps.release.outputs.older }}
+          AFTER: ${{ steps.release.outputs.after }}
+          BEFORE: ${{ steps.release.outputs.before }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          sha="$(git rev-parse 'HEAD^{commit}')"
+          git rev-parse -q --verify "refs/remotes/origin/$BRANCH" > /dev/null || fail "there is no branch $BRANCH"
+          git merge-base --is-ancestor "$sha" "refs/remotes/origin/$BRANCH" || fail "the tagged commit is not on $BRANCH"
+          if [ "$OLDER" = true ]; then
+            for tag in "v$AFTER" "v$BEFORE"; do
+              git rev-parse -q --verify "refs/tags/$tag^{commit}" > /dev/null || fail "the tag $tag is missing"
+            done
+            git merge-base --is-ancestor "refs/tags/v$AFTER" "$sha" || fail "$BRANCH does not start from v$AFTER"
+            if git merge-base --is-ancestor "refs/tags/v$BEFORE" "$sha"; then
+              fail "$BRANCH holds the changes of v$BEFORE; start it from v$AFTER"
+            fi
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+  checks:
+    needs: verify
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  # Runs only for a patch to an older version line. Its name is the question
+  # the owner sees when asked to approve.
+  confirm:
+    name: "Are you sure? ${{ needs.verify.outputs.version }} is a patch for a version older than ${{ needs.verify.outputs.newest }}"
+    needs: [verify, checks]
+    if: needs.verify.outputs.older == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: older-patch # needs the owner's approval
+    permissions: {}
+    steps:
+      - run: echo "approved"
+
+  build:
+    name: build
+    needs: [verify, checks, confirm]
+    # confirm is skipped for a normal release, and must pass for an older patch.
+    if: >-
+      !cancelled() && needs.verify.result == 'success' && needs.checks.result == 'success' &&
+      (needs.confirm.result == 'success' ||
+      (needs.confirm.result == 'skipped' && needs.verify.outputs.older == 'false'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build the four archives
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: go run ./build/release build "$VERSION" "$RUNNER_TEMP/dist"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: ${{ runner.temp }}/dist
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: sign and publish
+    needs: [verify, build]
+    if: "!cancelled() && needs.verify.result == 'success' && needs.build.result == 'success'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release # needs the owner's approval
+    permissions:
+      contents: write # to make the GitHub release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: ${{ runner.temp }}/dist
+      # Another release may have come out while this one waited for approval.
+      - name: Check the version again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          OLDER: ${{ needs.verify.outputs.older }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft | not) | .tag_name' > "$RUNNER_TEMP/published.txt"
+          go run ./build/release check "$TAG" "$RUNNER_TEMP/published.txt" > "$RUNNER_TEMP/release.txt"
+          if ! grep -qx "older=$OLDER" "$RUNNER_TEMP/release.txt"; then
+            echo "::error::a newer version was published while this run waited; run all jobs again"
+            exit 1
+          fi
+      - name: Build the signing tool
+        run: go build -o "$RUNNER_TEMP/release-tool" ./build/release
+      # The only step that sees the signing key.
+      - name: Sign
+        env:
+          FH_APP_SIGNING_KEY: ${{ secrets.FH_APP_SIGNING_KEY }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: '"$RUNNER_TEMP/release-tool" sign "$VERSION" "$RUNNER_TEMP/dist"'
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ needs.verify.outputs.sha }}
+          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+          OLDER: ${{ needs.verify.outputs.older }}
+        run: |
+          now="$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/$TAG" --jq .sha)"
+          if [ "$now" != "$SHA" ]; then
+            echo "::error::the tag was moved after this run started"
+            exit 1
+          fi
+          flags=(--prerelease="$PRERELEASE")
+          if [ "$OLDER" = true ]; then
+            flags+=(--latest=false)
+          fi
+          gh release create "$TAG" "$RUNNER_TEMP"/dist/* --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "fetchhost ${TAG#v}" --generate-notes "${flags[@]}"

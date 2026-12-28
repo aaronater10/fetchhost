@@ -1,0 +1,54 @@
+# Builds, vets and tests every change. It uses no secrets.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release-*"]
+  workflow_call: # the release workflow runs the same checks
+
+permissions: {}
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Build
+        run: go build ./...
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        if: runner.os != 'Linux'
+        run: go test -count=1 ./...
+      - name: Test with coverage
+        if: runner.os == 'Linux'
+        run: go test -count=1 -coverprofile=cover.out ./...
+      - name: Coverage report
+        if: runner.os == 'Linux'
+        run: go tool cover -html=cover.out -o cover.html
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Linux'
+        with:
+          name: coverage
+          path: |
+            cover.out
+            cover.html
+          if-no-files-found: error
+          retention-days: 14
+      - name: Coverage floors
+        if: runner.os == 'Linux'
+        run: go run ./build/covercheck cover.out build/coverage-floors.txt
