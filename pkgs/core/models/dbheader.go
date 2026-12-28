@@ -71,6 +71,8 @@ func ParseDBHeader(data []byte) (DBHeader, *AppError) {
 // CheckCompat reports whether the app can use a DB.
 // tooNew means the DB needs a newer app; tooOld means the DB is too old.
 // A dev build skips the version check. A bad app version counts as tooNew.
+// A pre-release counts as the version it leads up to, so 0.2.0-dev.1 can use
+// a DB that needs 0.2.0.
 func CheckCompat(h DBHeader, appVersion string, r SchemaRange) (ok, tooNew, tooOld bool, neededAppVersion string) {
 	if h.Schema > r.Max {
 		return false, true, false, h.MinAppVersion
@@ -81,10 +83,20 @@ func CheckCompat(h DBHeader, appVersion string, r SchemaRange) (ok, tooNew, tooO
 	if appVersion == DevAppVersion {
 		return true, false, false, ""
 	}
-	if !validVersion(appVersion) || pkgman.Semver_Compare(semverOf(h.MinAppVersion), semverOf(appVersion)) > 0 {
+	if !validVersion(appVersion) || pkgman.Semver_Compare(semverOf(h.MinAppVersion), releaseOf(semverOf(appVersion), h.MinAppVersion)) > 0 {
 		return false, true, false, h.MinAppVersion
 	}
 	return true, false, false, ""
+}
+
+// releaseOf drops the pre-release part of version v. It keeps it when the DB
+// itself asks for a pre-release, so the two are compared in full.
+func releaseOf(v, minApp string) string {
+	if pkgman.Semver_Prerelease(semverOf(minApp)) != "" {
+		return v
+	}
+	base, _, _ := pkgman.Strings_Cut(pkgman.Semver_Canonical(v), "-")
+	return base
 }
 
 // semverOf adds the "v" prefix semver needs.
