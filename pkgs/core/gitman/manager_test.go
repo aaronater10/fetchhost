@@ -111,7 +111,7 @@ func TestUpdate(t *testing.T) {
 	}
 	e.recordMatches(t)
 
-	// From a detached older commit, Update goes back to the mainline tip.
+	// From a detached older commit, Update goes back to the newest release.
 	e.repo.Checkout(one, false)
 	if out, err := e.m.Update(ctx()); err != nil || !pkgman.Strings_HasPrefix(out, "Moved the database from v0.1.0") {
 		t.Errorf("detached: %q %v", out, err)
@@ -130,6 +130,55 @@ func TestUpdate(t *testing.T) {
 	}
 	if len(e.ask.asked) != 0 {
 		t.Errorf("asked %v", e.ask.asked)
+	}
+}
+
+// The history of the real DB repo: each release is a merge and then the commit
+// that signs it. Users only ever see the releases.
+func TestMergesBetweenReleases(t *testing.T) {
+	e := newEnv(t)
+	e.src.merge(t, "0.1.0")
+	_, err := e.m.Update(ctx())
+	wantID(t, err, "gitman.no_release")
+	if exists(e.dbDir) {
+		t.Error("a clone without a release was kept")
+	}
+	e.reopen()
+	one := e.src.release(t, "0.1.0")
+
+	// A merge waits for signing: a first run and an update get v0.1.0.
+	merge := e.src.merge(t, "0.2.0")
+	e.install(t)
+	if h := e.head(t); h.Hash != one {
+		t.Fatalf("first run: %+v", h)
+	}
+	e.recordMatches(t)
+	if out, err := e.m.Update(ctx()); err != nil || out != "The database is up to date: v0.1.0 ("+one[:7]+")." {
+		t.Errorf("waiting: %q %v", out, err)
+	}
+	if rev, err := e.m.Check(ctx(), MoveUpdate, ""); err != nil || rev.Hash != one {
+		t.Errorf("check while waiting: %+v %v", rev, err)
+	}
+
+	// Signed: update gets it, and rollback skips the merge.
+	two := e.src.release(t, "0.2.0")
+	if out, err := e.m.Update(ctx()); err != nil || !pkgman.Strings_HasSuffix(out, " to v0.2.0 ("+two[:7]+").") {
+		t.Errorf("signed: %q %v", out, err)
+	}
+	if rev, err := e.m.Check(ctx(), MoveRollback, ""); err != nil || rev.Hash != one {
+		t.Errorf("check rollback: %+v %v", rev, err)
+	}
+	if out, err := e.m.Rollback(ctx()); err != nil || out != "Moved the database from v0.2.0 ("+two[:7]+") to v0.1.0 ("+one[:7]+")." {
+		t.Errorf("rollback: %q %v", out, err)
+	}
+	e.recordMatches(t)
+
+	// The merge can still be named, and is refused.
+	before := e.state(t)
+	_, err = e.m.Switch(ctx(), merge)
+	wantID(t, err, "gitman.hash_mismatch")
+	if e.state(t) != before {
+		t.Error("a refused switch changed the DB")
 	}
 }
 
@@ -331,7 +380,7 @@ func TestCustomProblems(t *testing.T) {
 	// No problems: no question.
 	e.m.CustomProblems = func(map[string][]byte) []string { return nil }
 	e.answer()
-	if _, err := e.m.Rollback(ctx()); err != nil && err.ID != "gitman.no_parent" {
+	if _, err := e.m.Rollback(ctx()); err != nil && err.ID != "gitman.no_earlier" {
 		t.Errorf("no problems: %v", err)
 	}
 }
@@ -353,11 +402,11 @@ func TestRollback(t *testing.T) {
 	}
 	e.recordMatches(t)
 	_, err = e.m.Rollback(ctx())
-	wantID(t, err, "gitman.no_parent")
+	wantID(t, err, "gitman.no_earlier")
 
-	// A rollback to a commit that is not usable is refused.
+	// A rollback to a release that is not usable is refused.
 	e2 := newEnv(t)
-	e2.src.commit(t, dbFiles("0.1.0", "0.1.0", 1), "")
+	e2.src.commit(t, dbFiles("0.1.0", "0.1.0", 1), "v0.1.0")
 	e2.src.release(t, "0.2.0")
 	e2.install(t)
 	before := e2.state(t)

@@ -32,11 +32,11 @@ func (m *Manager) Check(ctx pkgman.Context_Context, move Move, spec string) (mod
 		if err := m.Repo.Fetch(ctx); err != nil {
 			return models.DBRev{}, err
 		}
-		if rev, err = m.Repo.MainlineTip(); err != nil {
+		if rev, err = m.Repo.NewestRelease(); err != nil {
 			return models.DBRev{}, err
 		}
 	case MoveRollback:
-		if rev, err = m.Repo.ParentOf(st.Head.Hash); err != nil {
+		if rev, err = m.Repo.ReleaseBefore(st.Head.Hash); err != nil {
 			return models.DBRev{}, err
 		}
 	case MoveSwitch:
