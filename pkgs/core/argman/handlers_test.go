@@ -149,11 +149,33 @@ func TestHelpAndVersion(t *testing.T) {
 	if _, err := run(t, "help", HandlerInput{DB: db, Value: "nope"}); err == nil {
 		t.Error("help nope: no error")
 	}
+	// The section list starts right under the line.
+	line := pkgman.Strings_Repeat("-", 72)
+	if out, err := run(t, "help", HandlerInput{DB: db}); err != nil || !pkgman.Strings_Contains(out, line+"\nCommand Sections:\n") {
+		t.Errorf("help: %q %v", out, err)
+	}
+	// "help all" has Internal first, even before Disk, then the DB's part.
+	top := line + "\nAll Sections & Commands\n" + line + "\nInternal:\n"
+	dbPart := "\n\n" + line + "\n=== Database ===\n\n"
+	out, err = run(t, "help", HandlerInput{DB: db, Value: "all"})
+	_, list, okTop := pkgman.Strings_Cut(out, top)
+	internal, rest, okDB := pkgman.Strings_Cut(list, dbPart)
+	if err != nil || !okTop || !okDB || pkgman.Strings_Contains(internal, "Disk:") || !pkgman.Strings_HasPrefix(rest, "Disk:\n") {
+		t.Errorf("help all: %q %v", out, err)
+	}
+	if out, _ := run(t, "help", HandlerInput{DB: db, Value: "Internal,Disk"}); pkgman.Strings_Contains(out, line) {
+		t.Errorf("help Internal,Disk has a line: %q", out)
+	}
 	// Without a DB, help still lists the internal commands and says why.
 	dbErr := models.NewAppError("gitman.no_db", nil).With("dir", "/x/db")
 	out, err = run(t, "help", HandlerInput{DBError: dbErr})
 	if err != nil || !pkgman.Strings_Contains(out, "db-update") || !pkgman.Strings_Contains(out, "/x/db") {
 		t.Errorf("help without DB: %q %v", out, err)
+	}
+	// "help all" says it in the DB's part.
+	out, err = run(t, "help", HandlerInput{DBError: dbErr, Value: "all"})
+	if _, why, ok := pkgman.Strings_Cut(out, dbPart); err != nil || !ok || !pkgman.Strings_Contains(why, "/x/db") {
+		t.Errorf("help all without DB: %q %v", out, err)
 	}
 	// A name it cannot look up gives the DB's own error, not "does not exist".
 	for _, name := range []string{"inodes", "Disk", "version,inodes"} {
