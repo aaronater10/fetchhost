@@ -530,9 +530,10 @@ var (
 )
 
 const (
-	Time_Hour   = time.Hour
-	Time_Minute = time.Minute
-	Time_Second = time.Second
+	Time_Hour        = time.Hour
+	Time_Minute      = time.Minute
+	Time_Second      = time.Second
+	Time_Millisecond = time.Millisecond
 )
 
 type (
