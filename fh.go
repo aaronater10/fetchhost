@@ -102,6 +102,9 @@ func run() int {
 		Out:        pkgman.OS_Stderr,
 		AppVersion: env.AppVersion,
 	}
+	if env.Installed {
+		users.LinkTarget = installman.CurrentProgram(env.RootDir)
+	}
 	if cmd, ok := argman.SingleInternal(action); ok {
 		return runInternal(ctx, env, users, cmd, raw.TargetArg)
 	}

@@ -37,6 +37,11 @@ type Installed struct {
 	Running bool
 }
 
+// CurrentProgram is the path that always runs the version in use.
+func CurrentProgram(root string) string {
+	return pkgman.Path_filepath_Join(root, linkTarget)
+}
+
 func (m *Manager) appDir(parts ...string) string {
 	return pkgman.Path_filepath_Join(append([]string{m.Root, appDirName}, parts...)...)
 }
