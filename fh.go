@@ -19,6 +19,7 @@ import (
 	"fetchhost/pkgs/core/jobman"
 	"fetchhost/pkgs/core/menuman"
 	"fetchhost/pkgs/core/models"
+	"fetchhost/pkgs/core/noticeman"
 	"fetchhost/pkgs/core/tools"
 	"fetchhost/pkgs/core/userman"
 )
@@ -74,6 +75,8 @@ func run() int {
 		return errman.Report(err)
 	}
 
+	updates := updateChecker(env)
+
 	raw, err := argman.Collect(pkgman.OS_Args[1:], pkgman.OS_Stdin)
 	if err != nil {
 		if err.ID == "argman.usage" {
@@ -81,6 +84,10 @@ func run() int {
 				pkgman.Fmt_Fprintln(pkgman.OS_Stderr, menuman.NoFHUsers()+"\n")
 			}
 			pkgman.Fmt_Fprintln(pkgman.OS_Stderr, errman.Text(err)) // as it is, without the error prefix
+			updates.Daily(pkgman.Context_Background())
+			if len(pkgman.OS_Args) == 1 {
+				showUpdates(updates, pkgman.OS_Stderr)
+			}
 			return models.ExitError
 		}
 		return errman.Report(err)
@@ -106,9 +113,30 @@ func run() int {
 		users.LinkTarget = installman.CurrentProgram(env.RootDir)
 	}
 	if cmd, ok := argman.SingleInternal(action); ok {
-		return runInternal(ctx, env, users, cmd, raw.TargetArg)
+		// The check comes after the command, as both may change the DB folder.
+		code := runInternal(ctx, env, users, cmd, raw.TargetArg)
+		updates.Daily(ctx)
+		if cmd.Name == "help" && code == models.ExitOK && (raw.TargetArg == "" || raw.TargetArg == "all") {
+			showUpdates(updates, pkgman.OS_Stdout)
+		}
+		return code
 	}
-	return runOnHosts(ctx, env, users, raw, action)
+	// A run on hosts only reads the DB files, so the check runs beside it.
+	checked := make(chan struct{})
+	go func() {
+		defer close(checked)
+		updates.Daily(ctx)
+	}()
+	code := runOnHosts(ctx, env, users, raw, action)
+	<-checked
+	return code
+}
+
+// showUpdates prints the banner for new versions below the help text.
+func showUpdates(updates *noticeman.Checker, out *pkgman.OS_File) {
+	if text := menuman.Updates(updates.Updates()); text != "" {
+		pkgman.Fmt_Fprintln(out, "\n"+text)
+	}
 }
 
 // untilStopped gives a context that ends on Ctrl-C.
@@ -418,6 +446,36 @@ func appManager(env *boot.Env) *installman.Manager {
 		MaxDownload: int64(u.MaxDownloadMB) << 20,
 		NavBreak:    env.Conf.General.NavBreakVersions,
 		Out:         pkgman.OS_Stderr,
+	}
+}
+
+// updatesFile keeps the days of the last look for updates, in the state folder.
+const updatesFile = "updates.json"
+
+// updateChecker sets up the daily look for new app and DB versions.
+func updateChecker(env *boot.Env) *noticeman.Checker {
+	apps := appManager(env)
+	return &noticeman.Checker{
+		// A user.conf that cannot be read may have it turned off, so it stays off.
+		Off:     !env.Conf.User.UpdateNotices || env.UserConfErr != nil,
+		File:    pkgman.Path_filepath_Join(env.StateDir, updatesFile),
+		Mode:    env.Modes.File,
+		Timeout: pkgman.Time_Duration(env.Conf.Updates.NoticeTimeoutSec) * pkgman.Time_Second,
+		Now:     pkgman.Time_Now,
+		Log:     errman.InfoToFile,
+		CurrentApp: func() string {
+			if apps.Ready() != nil {
+				return ""
+			}
+			return apps.Current()
+		},
+		NewestApp: apps.Newest,
+		FetchDB: func(ctx pkgman.Context_Context) *models.AppError {
+			return dbManager(env, env.AppVersion).Repo.Fetch(ctx)
+		},
+		NewerDB: func() (models.DBUpdate, bool) {
+			return dbManager(env, env.AppVersion).Newer()
+		},
 	}
 }
 
