@@ -6,6 +6,7 @@ import (
 	_ "embed"
 
 	pkgman "fetchhost/pkgs"
+	"fetchhost/pkgs/core/models"
 	"fetchhost/pkgs/core/tools"
 )
 
@@ -42,6 +43,17 @@ func NoticeCustomDB() string {
 // ConfirmSensitive is the question asked before a run that shows sensitive data.
 func ConfirmSensitive() string {
 	return render("confirm_sensitive", nil)
+}
+
+// Updates is the banner for new app and DB versions, or "" when there are none.
+func Updates(app *models.AppUpdate, db *models.DBUpdate) string {
+	if app == nil && db == nil {
+		return ""
+	}
+	return render("updates", struct {
+		App *models.AppUpdate
+		DB  *models.DBUpdate
+	}{app, db})
 }
 
 // VersionText shows the app and DB versions. An empty db means it was not loaded.
