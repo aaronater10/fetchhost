@@ -21,7 +21,7 @@ var allSecrets = []string{alicePass, bobPass, keyPass, newPass, otherPhase}
 // testConf holds the values the shipped app conf uses.
 func testConf() models.Conf {
 	var c models.Conf
-	c.User = models.ConfUser{PasswordVerification: true, ConfirmSensitive: true, StoreKeyPassphrase: true, ConfirmUpdates: true}
+	c.User = models.ConfUser{PasswordVerification: true, ConfirmSensitive: true, StoreKeyPassphrase: true, ConfirmUpdates: true, UpdateNotices: true}
 	c.Argman = models.ConfArgman{MaxTargets: 10000, MaxTargetsLimit: 100000}
 	c.Jobman = models.ConfJobman{MaxJobsAtTime: 10, MaxJobsLimit: 500}
 	c.Conman = models.ConfConman{CommandTimeoutSec: 30, HostKeyPolicy: models.HostKeyAcceptNew,

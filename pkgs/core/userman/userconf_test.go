@@ -11,12 +11,12 @@ import (
 func conf(settings, accounts string) string {
 	base := map[string]string{
 		"default_account": `"alice"`, "terminal_title": "false", "password_verification": "true",
-		"confirm_sensitive": "true", "store_key_passphrase": "true", "confirm_updates": "true",
+		"confirm_sensitive": "true", "store_key_passphrase": "true", "confirm_updates": "true", "update_notices": "true",
 		"host_key_policy": `"accept-new"`, "max_jobs_at_time": "0", "max_targets": "0", "max_output_mb": "0",
 		"command_timeout_sec": "0", "exec_shell": "[]", "custom_db_acknowledged": "false", "custom_db_dir": `""`,
 	}
 	order := []string{"default_account", "terminal_title", "password_verification", "confirm_sensitive",
-		"store_key_passphrase", "confirm_updates", "host_key_policy", "max_jobs_at_time", "max_targets",
+		"store_key_passphrase", "confirm_updates", "update_notices", "host_key_policy", "max_jobs_at_time", "max_targets",
 		"max_output_mb", "command_timeout_sec", "exec_shell", "custom_db_acknowledged", "custom_db_dir"}
 	for _, line := range pkgman.Strings_Split(settings, "\n") {
 		if k, v, ok := pkgman.Strings_Cut(line, "="); ok {
@@ -51,7 +51,7 @@ func TestDefaults(t *testing.T) {
 	st := newStore(t)
 	uc := st.Defaults()
 	want := Settings{PasswordVerification: true, StoreKeyPassphrase: true, ConfirmSensitive: true,
-		ConfirmUpdates: true, HostKeyPolicy: "accept-new", ExecShell: []string{}}
+		ConfirmUpdates: true, UpdateNotices: true, HostKeyPolicy: "accept-new", ExecShell: []string{}}
 	if uc.Schema != 1 || len(uc.Accounts) != 0 || uc.Accounts == nil || !sameSettings(uc.Settings, want) {
 		t.Errorf("got %+v", uc)
 	}
@@ -69,14 +69,14 @@ func sameSettings(a, b Settings) bool {
 }
 
 func TestLoadGood(t *testing.T) {
-	text := "// my notes\n" + conf("terminal_title=true\nmax_jobs_at_time=20\nexec_shell=[\"bash\", \"-lc\"]\nhost_key_policy=\"strict\"\nconfirm_updates=false", "")
+	text := "// my notes\n" + conf("terminal_title=true\nmax_jobs_at_time=20\nexec_shell=[\"bash\", \"-lc\"]\nhost_key_policy=\"strict\"\nconfirm_updates=false\nupdate_notices=false", "")
 	text = pkgman.Strings_Replace(text, `"max_targets"`, "   // indented note\n\"max_targets\"", 1)
 	_, uc, err := loadText(t, text)
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := uc.Settings
-	if !s.TerminalTitle || s.MaxJobsAtTime != 20 || s.HostKeyPolicy != "strict" || s.ConfirmUpdates ||
+	if !s.TerminalTitle || s.MaxJobsAtTime != 20 || s.HostKeyPolicy != "strict" || s.ConfirmUpdates || s.UpdateNotices ||
 		pkgman.Strings_Join(s.ExecShell, " ") != "bash -lc" || s.DefaultAccount != "alice" || len(uc.Added) != 0 {
 		t.Errorf("settings %+v added %v", s, uc.Added)
 	}
@@ -92,11 +92,11 @@ func TestLoadGood(t *testing.T) {
 	}
 
 	// Missing settings keep their defaults and are listed.
-	_, uc, err = loadText(t, conf("terminal_title=-\nconfirm_updates=-", ""))
-	if err != nil || pkgman.Strings_Join(uc.Added, ",") != "terminal_title,confirm_updates" || !uc.Settings.ConfirmUpdates {
+	_, uc, err = loadText(t, conf("terminal_title=-\nconfirm_updates=-\nupdate_notices=-", ""))
+	if err != nil || pkgman.Strings_Join(uc.Added, ",") != "terminal_title,confirm_updates,update_notices" || !uc.Settings.ConfirmUpdates || !uc.Settings.UpdateNotices {
 		t.Errorf("added %v %v", uc.Added, err)
 	}
-	if _, uc, err := loadText(t, `{"schema": 1}`); err != nil || len(uc.Added) != 14 || uc.Settings.ExecShell == nil {
+	if _, uc, err := loadText(t, `{"schema": 1}`); err != nil || len(uc.Added) != 15 || uc.Settings.ExecShell == nil {
 		t.Errorf("schema only: %v", err)
 	}
 }
@@ -122,6 +122,7 @@ func TestLoadRefused(t *testing.T) {
 		"bool as text":        {conf("terminal_title=\"yes\"", ""), want{"userman.setting_bad", "terminal_title", "true or false"}},
 		"bool as null":        {conf("confirm_sensitive=null", ""), want{"userman.setting_bad", "confirm_sensitive", "true or false"}},
 		"confirm_updates bad": {conf("confirm_updates=\"true\"", ""), want{"userman.setting_bad", "confirm_updates", "true or false"}},
+		"update_notices bad":  {conf("update_notices=\"no\"", ""), want{"userman.setting_bad", "update_notices", "true or false"}},
 		"confirm_updates 1":   {conf("confirm_updates=1", ""), want{"userman.setting_bad", "confirm_updates", "true or false"}},
 		"number as text":      {conf("max_targets=\"10\"", ""), want{"userman.setting_bad", "max_targets", "whole number"}},
 		"number with point":   {conf("max_targets=1.5", ""), want{"userman.setting_bad", "max_targets", "whole number"}},
