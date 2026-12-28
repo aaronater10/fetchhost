@@ -217,7 +217,8 @@ func smokeTest(ctx pkgman.Context_Context, path, v string) *models.AppError {
 	cmd.Cancel = func() error { return pkgman.Syscall_Kill(-cmd.Process.Pid, pkgman.Syscall_SIGKILL) }
 	cmd.WaitDelay = smokeWaitDelay
 	out, err := cmd.Output()
-	if ctx.Err() != nil || pkgman.Errors_Is(err, pkgman.OS_exec_ErrWaitDelay) {
+	stopped := ctx.Err() != nil || pkgman.Errors_Is(err, pkgman.OS_exec_ErrWaitDelay)
+	if stopped && cmd.Process != nil { // nil when it was stopped before it started
 		pkgman.Syscall_Kill(-cmd.Process.Pid, pkgman.Syscall_SIGKILL)
 	}
 	got := pkgman.Strings_TrimSpace(string(out))
