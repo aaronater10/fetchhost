@@ -8,6 +8,7 @@ import (
 	"fetchhost/pkgs/core/gitman"
 	"fetchhost/pkgs/core/installman"
 	"fetchhost/pkgs/core/models"
+	"fetchhost/pkgs/core/tools"
 )
 
 // fakeAsk answers questions without a terminal and keeps what was asked.
@@ -357,34 +358,157 @@ func TestAlreadyNewest(t *testing.T) {
 	}
 }
 
-func TestPrune(t *testing.T) {
-	for _, c := range moveCases() {
+const cleanupPrompt = "Cleanup will remove older versions: 0.0.7, 0.0.6\n" +
+	"To get one back, run \"fh version-switch <version>\".\nRemove them? (Y/n)"
+
+// With two older versions kept, update from 0.1.0 to 0.2.0 may remove 0.0.7
+// and 0.0.6. The running 0.1.0 is one of the two, and 0.0.8 is the other.
+func TestCleanup(t *testing.T) {
+	const all, cleaned = "0.0.6 0.0.7 0.0.8 0.1.0 0.2.0 current", "0.0.8 0.1.0 0.2.0 current"
+	const removed, kept = "Removed old versions: 0.0.7, 0.0.6.", "Kept old versions: 0.0.7, 0.0.6."
+	setup := func(t *testing.T) *world {
+		w := newWorld(t)
+		for _, v := range []string{"0.0.6", "0.0.7", "0.0.8"} {
+			w.installApp(t, v)
+		}
+		w.in.KeepPrevious = 2
+		return w
+	}
+	for _, c := range []struct {
+		name, choice, answer, installed, line string
+	}{
+		{"enter", "a", "", cleaned, removed},
+		{"y", "a", "y", cleaned, removed},
+		{"Yes", "a", "Yes", cleaned, removed},
+		{"both", "b", "", cleaned, removed},
+		{"n", "a", "n", all, kept},
+		{"both n", "b", "N", all, kept},
+		{"unclear", "a", "x", all, kept},
+	} {
 		t.Run(c.name, func(t *testing.T) {
-			w := newWorld(t)
-			for _, v := range []string{"0.0.6", "0.0.7", "0.0.8"} {
-				w.installApp(t, v)
-			}
-			w.in.Value, w.in.KeepPrevious = c.value, 1
-			w.ask.script = []string{"a"}
-			out, err := appCmd(c.mv)(w.in)
+			w := setup(t)
+			w.moveDB(t, "v0.1.0")
+			w.ask.script = []string{c.choice, c.answer}
+			out, err := appCmd(moveUpdate)(w.in)
 			if err != nil {
 				t.Fatal(err)
 			}
-			got := w.installed(t)
-			if c.mv.prune {
-				// Kept: the new current, the running one and one older.
-				if got != "0.0.8 0.1.0 0.2.0 current" || !pkgman.Strings_Contains(out, "\nRemoved old versions: 0.0.7, 0.0.6.\n") {
-					t.Errorf("pruned %q, out %q", got, out)
-				}
-				return
+			if len(w.ask.asked) != 2 || w.ask.asked[1] != cleanupPrompt {
+				t.Errorf("asked %q", w.ask.asked)
 			}
-			// Rollback goes to the newest installed older version.
-			want := map[string]string{"0.2.0": "0.0.6 0.0.7 0.0.8 0.1.0 0.2.0 current", "0.0.9": "0.0.6 0.0.7 0.0.8 0.1.0 current"}[c.app]
-			if got != want || pkgman.Strings_Contains(out, "Removed") {
-				t.Errorf("not pruned %q, want %q, out %q", got, want, out)
+			if got := w.installed(t); got != c.installed || !pkgman.Strings_Contains(w.out.String()+out, "\n"+c.line+"\n") {
+				t.Errorf("installed %q, out %q %q", got, w.out.String(), out)
 			}
 		})
 	}
+
+	// confirm_updates off cleans up without a question.
+	w := setup(t)
+	w.in.ConfirmUpdates = false
+	out, err := appCmd(moveUpdate)(w.in)
+	if err != nil || len(w.ask.asked) != 0 || w.installed(t) != cleaned || !pkgman.Strings_Contains(out, removed) {
+		t.Errorf("no confirm: %q %v asked %v", out, err, w.ask.asked)
+	}
+
+	// Ctrl-C at the cleanup question, or no to a breaking move after it,
+	// changes nothing.
+	for _, script := range [][]string{{"a"}, {"a", "y", "n"}} {
+		w = setup(t)
+		w.publish(t, appRelease{version: "0.2.0", breaking: `{"breaking": true, "note": ""}`})
+		before := w.installed(t)
+		w.ask.script = script
+		if _, err := appCmd(moveUpdate)(w.in); err == nil || w.apps.Current() != "0.1.0" || w.installed(t) != before {
+			t.Errorf("%v: %v at %s, installed %s", script, err, w.apps.Current(), w.installed(t))
+		}
+	}
+
+	// Not asked for the DB alone, when there is nothing to remove, or by the
+	// commands that never clean up.
+	for name, c := range map[string]struct {
+		mv     appMove
+		choice string
+		keep   int
+	}{
+		"db only": {moveUpdate, "d", 2}, "nothing old": {moveUpdate, "a", 4},
+		"switch": {moveSwitch, "a", 0}, "rollback": {moveRollback, "a", 0},
+	} {
+		w = setup(t)
+		before := pkgman.Strings_Fields(w.installed(t))
+		w.in.Value, w.in.KeepPrevious, w.ask.script = "0.2.0", c.keep, []string{c.choice}
+		out, err := appCmd(c.mv)(w.in)
+		if err != nil || len(w.ask.asked) != 1 || pkgman.Strings_Contains(out, "old versions") || len(pkgman.Strings_Fields(w.installed(t))) < len(before) {
+			t.Errorf("%s: %q %v asked %v installed %s", name, out, err, w.ask.asked, w.installed(t))
+		}
+	}
+}
+
+func TestVersionRemove(t *testing.T) {
+	const prompt = "Remove fetchhost 0.0.8? While it is available, \"fh version-switch 0.0.8\" gets it back. (y/n)"
+	remove := handlers["version-remove"]
+	setup := func(t *testing.T, value string, script ...string) *world {
+		w := newWorld(t)
+		w.installApp(t, "0.0.8")
+		w.in.Value, w.ask.script = value, script
+		return w
+	}
+	for _, value := range []string{"0.0.8", "v0.0.8"} {
+		w := setup(t, value, "y")
+		out, err := remove(w.in)
+		if err != nil || out != "Removed fetchhost 0.0.8." || w.installed(t) != "0.1.0 current" || len(w.ask.asked) != 1 || w.ask.asked[0] != prompt {
+			t.Errorf("%s: %q %v installed %s asked %q", value, out, err, w.installed(t), w.ask.asked)
+		}
+	}
+	// Anything but y keeps it, and so does a run with no terminal.
+	for _, answer := range []string{"n", "", "x"} {
+		w := setup(t, "0.0.8", answer)
+		_, err := remove(w.in)
+		wantID(t, err, "argman.nothing_changed")
+		if w.installed(t) != "0.0.8 0.1.0 current" {
+			t.Errorf("%q removed it", answer)
+		}
+	}
+	w := setup(t, "0.0.8")
+	w.ask.err = models.NewAppError("tools.no_terminal", nil)
+	_, err := remove(w.in)
+	wantID(t, err, "argman.confirm_no_terminal")
+	// confirm_updates off does not ask; with a bad user.conf it always does.
+	w = setup(t, "0.0.8")
+	w.in.ConfirmUpdates = false
+	if _, err := remove(w.in); err != nil || len(w.ask.asked) != 0 || w.installed(t) != "0.1.0 current" {
+		t.Errorf("no confirm: %v asked %v", err, w.ask.asked)
+	}
+	w = setup(t, "0.0.8", "y")
+	w.in.ConfirmUpdates, w.in.UsersErr = false, models.NewAppError("userman.conf_invalid", nil).With("file", "/x/user.conf")
+	if _, err := remove(w.in); err != nil || len(w.ask.asked) != 1 || !pkgman.Strings_Contains(w.out.String(), "asks before it changes anything") {
+		t.Errorf("bad user.conf: %v asked %v", err, w.ask.asked)
+	}
+
+	// Refused before any question: the version in use, one that is not
+	// installed, and things that are not versions.
+	for value, id := range map[string]string{
+		"0.1.0": "installman.in_use", "0.2.0": "installman.version_missing", "abc": "installman.bad_version",
+		"current": "installman.bad_version", "..": "installman.bad_version", "../app/0.0.8": "installman.bad_version",
+	} {
+		w := setup(t, value, "y")
+		_, err := remove(w.in)
+		wantID(t, err, id)
+		if len(w.ask.asked) != 0 || w.installed(t) != "0.0.8 0.1.0 current" {
+			t.Errorf("%s: asked %v installed %s", value, w.ask.asked, w.installed(t))
+		}
+	}
+	// The running version stays, also when it is not the current one.
+	w = setup(t, "0.1.0", "y")
+	if err := tools.ReplaceSymlink(pkgman.Path_filepath_Join(w.apps.Root, "app", "current"), "0.0.8"); err != nil {
+		t.Fatal(err)
+	}
+	_, err = remove(w.in)
+	wantID(t, err, "installman.in_use")
+
+	if _, err := remove(HandlerInput{}); err == nil || err.ID != "errman.internal" {
+		t.Errorf("no apps: %v", err)
+	}
+	_, err = remove(HandlerInput{Ctx: ctx(), Apps: &installman.Manager{}, Ask: w.ask, Value: "0.0.8"})
+	wantID(t, err, "installman.not_installed")
 }
 
 func TestBreakingQuestion(t *testing.T) {

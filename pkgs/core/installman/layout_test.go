@@ -59,8 +59,10 @@ func TestDevRunRefused(t *testing.T) {
 	wantID(t, err, "installman.not_installed")
 	wantID(t, m.Activate(ctx(), "0.1.0"), "installman.not_installed")
 	wantID(t, m.Install(ctx(), "0.2.0"), "installman.not_installed")
-	_, err = m.Prune(2)
+	_, err = m.Prunable("0.2.0", 2)
 	wantID(t, err, "installman.not_installed")
+	wantID(t, m.CanRemove("0.0.9"), "installman.not_installed")
+	wantID(t, m.Remove("0.0.9"), "installman.not_installed")
 	_, err = m.Newest(ctx())
 	wantID(t, err, "installman.not_installed")
 	_, err = m.Previous(ctx())
@@ -179,6 +181,21 @@ func TestActivateHang(t *testing.T) {
 	}
 }
 
+// prune removes what Prunable lists, as update does.
+func prune(t *testing.T, m *Manager, keep int) []string {
+	t.Helper()
+	list, err := m.Prunable(m.Current(), keep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range list {
+		if err := m.Remove(v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return list
+}
+
 func TestPrune(t *testing.T) {
 	needShell(t)
 	m, _ := newManager(t, newKey(t))
@@ -188,10 +205,21 @@ func TestPrune(t *testing.T) {
 	setCurrent(t, m, "0.5.0")
 	m.Running = "0.1.0" // the oldest one is in use
 
-	removed, err := m.Prune(2)
-	if err != nil {
-		t.Fatal(err)
+	// Before a move to 0.6.0, the list is for 0.6.0 as the current one.
+	before, err := m.Prunable("0.6.0", 2)
+	if err != nil || pkgman.Strings_Join(before, ",") != "0.4.0,0.3.0,0.2.0" {
+		t.Errorf("for 0.6.0: %v %v", before, err)
 	}
+
+	// A normal update: the running version is one of the two kept.
+	m.Running = "0.5.0"
+	before, err = m.Prunable("0.6.0", 2)
+	if err != nil || pkgman.Strings_Join(before, ",") != "0.4.0,0.3.0,0.2.0,0.1.0" {
+		t.Errorf("from 0.5.0 to 0.6.0: %v %v", before, err)
+	}
+	m.Running = "0.1.0"
+
+	removed := prune(t, m, 2)
 	// Kept: current 0.5.0, the two newest older (0.5.0-dev.1, 0.4.0) and the running 0.1.0.
 	// Removed: 0.6.0 (newer than current), 0.3.0 and 0.2.0.
 	wantRemoved := []string{"0.6.0", "0.3.0", "0.2.0"}
@@ -208,12 +236,18 @@ func TestPrune(t *testing.T) {
 	}
 
 	// Keeping none still keeps the current and the running versions.
-	removed, err = m.Prune(0)
-	if err != nil || pkgman.Strings_Join(removed, ",") != "0.5.0-dev.1,0.4.0" {
-		t.Errorf("keep 0 removed %v %v", removed, err)
+	if removed = prune(t, m, 0); pkgman.Strings_Join(removed, ",") != "0.5.0-dev.1,0.4.0" {
+		t.Errorf("keep 0 removed %v", removed)
 	}
 	// Nothing left to remove.
-	if removed, err = m.Prune(2); err != nil || len(removed) != 0 {
-		t.Errorf("second prune removed %v %v", removed, err)
+	if removed = prune(t, m, 2); len(removed) != 0 {
+		t.Errorf("second prune removed %v", removed)
+	}
+	// The current and the running versions are never removed.
+	for _, v := range []string{"0.5.0", "0.1.0"} {
+		wantID(t, m.Remove(v), "installman.in_use")
+	}
+	if list, _ := m.Installed(); len(list) != 2 {
+		t.Errorf("left %v", list)
 	}
 }

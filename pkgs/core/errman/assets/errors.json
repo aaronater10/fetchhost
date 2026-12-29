@@ -559,6 +559,14 @@
         "title": "Old version not removed",
         "msg": ["fetchhost {version} could not be removed. Remove its folder by hand if you need the space"]
     },
+    "installman.in_use": {
+        "title": "Version in use",
+        "msg": ["fetchhost {version} is in use, so it was not removed. Switch to another version first with \"fh version-switch <version>\""]
+    },
+    "installman.version_missing": {
+        "title": "Version not installed",
+        "msg": ["fetchhost {version} is not installed. Run \"fh version-list\" to see what is"]
+    },
     "installman.download_failed": {
         "title": "Download failed",
         "msg": ["Could not reach {host}: {reason}. Run again when you are online. Nothing was changed"]

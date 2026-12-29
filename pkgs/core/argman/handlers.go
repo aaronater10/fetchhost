@@ -57,6 +57,7 @@ var handlers = map[string]Handler{
 	"version-rollback": appCmd(moveRollback),
 	"version-switch":   appCmd(moveSwitch),
 	"version-list":     runVersionList,
+	"version-remove":   runVersionRemove,
 
 	"db-update":   dbCmd(func(in HandlerInput) (string, *models.AppError) { return in.DBRepo.Update(in.Ctx) }),
 	"db-rollback": dbCmd(func(in HandlerInput) (string, *models.AppError) { return in.DBRepo.Rollback(in.Ctx) }),
