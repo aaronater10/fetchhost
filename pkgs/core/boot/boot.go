@@ -165,6 +165,9 @@ func loadUserConf(env *Env) {
 		env.UserConfErr = err
 		return
 	}
+	if text := env.Users.UnknownText(uc); text != "" {
+		errman.Warn(text)
+	}
 	if fileExists && len(uc.Added) > 0 {
 		if err := env.Users.Save(uc); err != nil {
 			env.UserConfErr = err

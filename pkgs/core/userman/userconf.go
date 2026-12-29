@@ -18,6 +18,10 @@ type UserConf struct {
 	// Added lists settings the file did not have and that were filled in
 	// with defaults. Save writes them into the file.
 	Added []string
+
+	// Unknown holds settings this version does not know, such as those of a
+	// newer version. They are not used, and Save keeps them in the file.
+	Unknown map[string]pkgman.JSON_RawMessage
 }
 
 // Settings are the user's own settings. A 0 or empty value means the app
@@ -55,7 +59,7 @@ type Account struct {
 type setting struct {
 	key     string
 	comment string
-	ptr     any // pointer to the field in Settings
+	ptr     any // pointer to the field in Settings, or an unknown setting's value
 }
 
 func (st Store) settingList(s *Settings) []setting {
@@ -107,7 +111,7 @@ func (st Store) Defaults() *UserConf {
 
 // Load reads user.conf. A missing file gives the defaults. Lines whose first
 // non-space characters are // are skipped; the rest must be strict JSON.
-// Every setting is checked, and a bad one is an error, never fixed.
+// Every known setting is checked, and a bad one is an error, never fixed.
 func (st Store) Load() (*UserConf, error) {
 	data, err := pkgman.OS_ReadFile(st.ConfFile)
 	if pkgman.Errors_Is(err, pkgman.IO_fs_ErrNotExist) {
@@ -151,7 +155,8 @@ func (st Store) Load() (*UserConf, error) {
 }
 
 // readSettings fills uc.Settings from the file. Settings the file lacks keep
-// their defaults and are listed in uc.Added.
+// their defaults and are listed in uc.Added. Settings this version does not
+// know go into uc.Unknown.
 func (st Store) readSettings(uc *UserConf, raw map[string]pkgman.JSON_RawMessage) error {
 	list := st.settingList(&uc.Settings)
 	known := make(map[string]bool, len(list))
@@ -166,15 +171,37 @@ func (st Store) readSettings(uc *UserConf, raw map[string]pkgman.JSON_RawMessage
 			return st.badSetting(s.key, reason)
 		}
 	}
-	for key := range raw {
-		if !known[key] {
-			return st.badSetting(key, "is not a known setting")
+	for key, v := range raw {
+		if known[key] {
+			continue
 		}
+		if uc.Unknown == nil {
+			uc.Unknown = map[string]pkgman.JSON_RawMessage{}
+		}
+		uc.Unknown[key] = v
 	}
 	if uc.Settings.ExecShell == nil {
 		uc.Settings.ExecShell = []string{}
 	}
 	return nil
+}
+
+// UnknownText is the warning for settings this version does not know, or ""
+// when there are none.
+func (st Store) UnknownText(uc *UserConf) string {
+	if len(uc.Unknown) == 0 {
+		return ""
+	}
+	return "Ignored settings in \"" + st.ConfFile + "\" that this version does not know: " + quoteNames(unknownKeys(uc))
+}
+
+func unknownKeys(uc *UserConf) []string {
+	keys := make([]string, 0, len(uc.Unknown))
+	for k := range uc.Unknown {
+		keys = append(keys, k)
+	}
+	pkgman.Sort_Strings(keys)
+	return keys
 }
 
 // decodeValue reads one setting value into ptr, or says why it cannot.
@@ -375,7 +402,7 @@ func (st Store) badAccount(name, reason string) error {
 // Save
 
 // Save checks uc and writes it to user.conf, with a short comment above each
-// setting. Comments a user added are not kept.
+// setting. Comments a user added are not kept; unknown settings are.
 func (st Store) Save(uc *UserConf) error {
 	if uc.Settings.ExecShell == nil {
 		uc.Settings.ExecShell = []string{}
@@ -387,13 +414,20 @@ func (st Store) Save(uc *UserConf) error {
 	var b pkgman.Strings_Builder
 	b.WriteString("{\n    \"schema\": " + pkgman.Strconv_Itoa(Schema) + ",\n    \"settings\": {\n")
 	list := st.settingList(&uc.Settings)
+	for _, key := range unknownKeys(uc) {
+		list = append(list, setting{key, "not known by this version, so not used; kept for the version that knows it", uc.Unknown[key]})
+	}
 	for i, s := range list {
+		k, err := pkgman.JSON_Marshal(s.key)
+		if err != nil {
+			return models.NewAppError("errman.internal", err)
+		}
 		v, err := pkgman.JSON_Marshal(s.ptr)
 		if err != nil {
 			return models.NewAppError("errman.internal", err)
 		}
 		b.WriteString("        // " + s.comment + "\n")
-		b.WriteString("        \"" + s.key + "\": " + string(v))
+		b.WriteString("        " + string(k) + ": " + string(v))
 		if i < len(list)-1 {
 			b.WriteString(",")
 		}
