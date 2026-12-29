@@ -118,7 +118,6 @@ func TestLoadRefused(t *testing.T) {
 		"repeated setting":    {pkgman.Strings_Replace(conf("", ""), `"max_targets": 0`, `"max_targets": 0, "terminal_title": true`, 1), want{"userman.conf_invalid", "", `"terminal_title" appears twice in settings`}},
 		"repeated in account": {conf("", `"alice": {"auth": "key", "auth": "password"}`), want{"userman.conf_invalid", "", `"auth" appears twice in accounts.alice`}},
 		"repeated account":    {conf("", `"alice": {"auth": "key"}, "alice": {"auth": "key"}`), want{"userman.conf_invalid", "", `"alice" appears twice in accounts`}},
-		"unknown setting":     {conf("colour=true", ""), want{"userman.setting_bad", "colour", "is not a known setting"}},
 		"bool as text":        {conf("terminal_title=\"yes\"", ""), want{"userman.setting_bad", "terminal_title", "true or false"}},
 		"bool as null":        {conf("confirm_sensitive=null", ""), want{"userman.setting_bad", "confirm_sensitive", "true or false"}},
 		"confirm_updates bad": {conf("confirm_updates=\"true\"", ""), want{"userman.setting_bad", "confirm_updates", "true or false"}},
@@ -177,6 +176,60 @@ func TestLoadRefused(t *testing.T) {
 	pkgman.OS_MkdirAll(st.ConfFile, 0o700)
 	_, err := st.Load()
 	wantID(t, err, "tools.file_read")
+}
+
+// A setting from another version is ignored with a warning and stays in the
+// file, so moving between versions does not lose it.
+func TestUnknownSettings(t *testing.T) {
+	st, uc, err := loadText(t, conf("zoom={\"level\": [1, \"a\"]}\ncolour=\"red\"\nmax_targets=7", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if uc.Settings.MaxTargets != 7 || uc.Settings.DefaultAccount != "alice" || len(uc.Added) != 0 {
+		t.Errorf("known settings %+v added %v", uc.Settings, uc.Added)
+	}
+	want := `Ignored settings in "` + st.ConfFile + `" that this version does not know: "colour", "zoom"`
+	if got := st.UnknownText(uc); got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+
+	// Saved twice, as two account changes would do.
+	for range 2 {
+		uc.Settings.MaxTargets++
+		if err := st.Save(uc); err != nil {
+			t.Fatal(err)
+		}
+		if uc, err = st.Load(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if string(uc.Unknown["colour"]) != `"red"` || string(uc.Unknown["zoom"]) != `{"level":[1,"a"]}` || uc.Settings.MaxTargets != 9 {
+		t.Errorf("after saving: %s, targets %d", uc.Unknown, uc.Settings.MaxTargets)
+	}
+	data, _ := pkgman.OS_ReadFile(st.ConfFile)
+	if n := pkgman.Strings_Count(string(data), "// not known by this version"); n != 2 {
+		t.Errorf("%d comments in\n%s", n, data)
+	}
+
+	// Names that differ only in case are not the same setting, and odd names
+	// are shown safely.
+	st, uc, err = loadText(t, conf("Terminal_Title=true\n\\u001b[31m=1", ""))
+	if err != nil || uc.Settings.TerminalTitle || pkgman.Strings_Contains(st.UnknownText(uc), "\x1b[") {
+		t.Errorf("%v %q", err, st.UnknownText(uc))
+	}
+	if err := st.Save(uc); err != nil {
+		t.Fatal(err)
+	}
+	if uc, err = st.Load(); err != nil || len(uc.Unknown) != 2 {
+		t.Errorf("odd names: %v %v", uc, err)
+	}
+
+	// Nothing unknown, nothing to say. A bad known setting is still refused.
+	if st, uc, err := loadText(t, conf("", "")); err != nil || st.UnknownText(uc) != "" {
+		t.Errorf("%v", err)
+	}
+	_, _, err = loadText(t, conf("colour=true\nmax_targets=-1", ""))
+	wantID(t, err, "userman.setting_bad")
 }
 
 func TestSave(t *testing.T) {

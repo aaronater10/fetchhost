@@ -107,3 +107,32 @@ func TestParseConf(t *testing.T) {
 		t.Errorf("empty conf: %v", cerr)
 	}
 }
+
+// A setting from a newer version does not stop the app, also when this
+// version adds a missing setting to the same file.
+func TestLoadUserConfUnknownSetting(t *testing.T) {
+	data, err := pkgman.OS_ReadFile("../../../conf/fetchhost.conf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, cerr := ParseConf(data)
+	if cerr != nil {
+		t.Fatal(cerr)
+	}
+	env := &Env{Conf: c, UserConfFile: pkgman.Path_filepath_Join(t.TempDir(), "user.conf")}
+	env.Modes.File = 0o600
+	text := `{"schema": 1, "settings": {"from_newer": 5, "max_targets": 7}, "accounts": {}}`
+	if err := pkgman.OS_WriteFile(env.UserConfFile, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loadUserConf(env)
+	if env.UserConfErr != nil || env.Conf.Argman.MaxTargets != 7 {
+		t.Fatalf("%v, max targets %d", env.UserConfErr, env.Conf.Argman.MaxTargets)
+	}
+	saved, _ := pkgman.OS_ReadFile(env.UserConfFile)
+	for _, want := range []string{`"from_newer": 5`, `"terminal_title"`} {
+		if !pkgman.Strings_Contains(string(saved), want) {
+			t.Errorf("no %s in\n%s", want, saved)
+		}
+	}
+}
