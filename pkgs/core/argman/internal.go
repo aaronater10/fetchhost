@@ -34,6 +34,7 @@ var internalCmds = []InternalCmd{
 	{Name: "version-list", Help: "List installed and available app versions"},
 	{Name: "version-rollback", Help: "Switch to the previous app version"},
 	{Name: "version-switch", Args: ArgRequired, Help: "Switch to a given app version"},
+	{Name: "version-remove", Args: ArgRequired, Help: "Remove an installed app version"},
 	{Name: "init", Help: "Run first-time setup"},
 	{Name: "init-shortcut", Help: "Add or verify the \"fh\" command shortcut"},
 

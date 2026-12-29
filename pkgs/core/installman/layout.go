@@ -115,31 +115,59 @@ func (m *Manager) Activate(ctx pkgman.Context_Context, v string) *models.AppErro
 	return nil
 }
 
-// Prune keeps the current version, the running one and the keep newest
-// versions older than the current one, and deletes every other installed
-// version. It returns what was deleted.
-func (m *Manager) Prune(keep int) ([]string, *models.AppError) {
+// Prunable lists the versions to clean up once current is the current
+// version. It keeps that one and the keep newest versions older than it. The
+// running version counts as one of those, and is kept even if it is not.
+func (m *Manager) Prunable(current string, keep int) ([]string, *models.AppError) {
 	list, err := m.Installed()
 	if err != nil {
 		return nil, err
 	}
-	current := m.Current()
-	var removed []string
+	var old []string
 	older := 0
 	for _, in := range list { // newest first
-		if in.Version == current || in.Version == m.Running {
+		if in.Version == current {
 			continue
 		}
 		if compare(in.Version, current) < 0 && older < keep {
 			older++
 			continue
 		}
-		if rerr := pkgman.OS_RemoveAll(m.appDir(in.Version)); rerr != nil {
-			return removed, models.NewAppError("installman.prune_failed", rerr).With("version", in.Version)
+		if in.Version == m.Running {
+			continue
 		}
-		removed = append(removed, in.Version)
+		old = append(old, in.Version)
 	}
-	return removed, nil
+	return old, nil
+}
+
+// CanRemove refuses a version that is not installed, and the current and the
+// running one.
+func (m *Manager) CanRemove(v string) *models.AppError {
+	if err := m.ready(); err != nil {
+		return err
+	}
+	if !validVersion(v) {
+		return models.NewAppError("installman.bad_version", nil).With("version", v)
+	}
+	if v == m.Current() || v == m.Running {
+		return models.NewAppError("installman.in_use", nil).With("version", v)
+	}
+	if !m.isInstalled(v) {
+		return models.NewAppError("installman.version_missing", nil).With("version", v)
+	}
+	return nil
+}
+
+// Remove deletes one installed version.
+func (m *Manager) Remove(v string) *models.AppError {
+	if err := m.CanRemove(v); err != nil {
+		return err
+	}
+	if err := pkgman.OS_RemoveAll(m.appDir(v)); err != nil {
+		return models.NewAppError("installman.prune_failed", err).With("version", v)
+	}
+	return nil
 }
 
 // validVersion accepts X.Y.Z with an optional pre-release part, no leading

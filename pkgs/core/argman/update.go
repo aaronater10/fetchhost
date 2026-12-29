@@ -11,7 +11,7 @@ import (
 // appMove is an app version command that changes the app.
 type appMove struct {
 	name   string      // the command
-	prune  bool        // remove old versions afterwards
+	prune  bool        // clean up old versions afterwards
 	dbMove gitman.Move // the matching DB command
 	verb   string      // "update", "roll back", "switch"
 }
@@ -27,15 +27,21 @@ func appCmd(mv appMove) Handler {
 		if in.Apps == nil || in.DBRepo == nil || in.DBRepoFor == nil || in.Ask == nil {
 			return "", models.NewAppError("errman.internal", nil)
 		}
-		// A bad user.conf must not block the way to a version that can read it.
-		// confirm_updates is unknown then, so always ask.
-		if in.UsersErr != nil {
-			say(in.Out, errman.Text(asAppError(in.UsersErr)),
-				"Your settings could not be used, so this command asks before it changes anything.", "")
-			in.ConfirmUpdates = true
-		}
+		askIfBadConf(&in)
 		return runAppMove(in, mv)
 	}
+}
+
+// askIfBadConf makes a command ask when user.conf cannot be used, as
+// confirm_updates is unknown then. A bad user.conf must not block the way to
+// a version that can read it.
+func askIfBadConf(in *HandlerInput) {
+	if in.UsersErr == nil {
+		return
+	}
+	say(in.Out, errman.Text(asAppError(in.UsersErr)),
+		"Your settings could not be used, so this command asks before it changes anything.", "")
+	in.ConfirmUpdates = true
 }
 
 func runVersionList(in HandlerInput) (string, *models.AppError) {
@@ -43,6 +49,62 @@ func runVersionList(in HandlerInput) (string, *models.AppError) {
 		return "", models.NewAppError("errman.internal", nil)
 	}
 	return in.Apps.List(in.Ctx)
+}
+
+// runVersionRemove deletes one installed version that is not in use.
+func runVersionRemove(in HandlerInput) (string, *models.AppError) {
+	if in.Apps == nil || in.Ask == nil {
+		return "", models.NewAppError("errman.internal", nil)
+	}
+	v := installman.Normalize(in.Value)
+	if err := in.Apps.CanRemove(v); err != nil {
+		return "", err
+	}
+	askIfBadConf(&in)
+	if in.ConfirmUpdates {
+		yes, aerr := in.Ask.AskYesNo(in.Ctx, "Remove fetchhost "+v+"? While it is available, \"fh version-switch "+v+"\" gets it back. (y/n)")
+		if aerr != nil {
+			return "", askError(aerr, "argman.confirm_no_terminal")
+		}
+		if !yes {
+			return "", nothingChanged()
+		}
+	}
+	if err := in.Apps.Remove(v); err != nil {
+		return "", err
+	}
+	return "Removed fetchhost " + v + ".", nil
+}
+
+// askCleanup asks if the old versions may be removed. Enter means yes, and an
+// unclear answer keeps them.
+func askCleanup(in HandlerInput, old []string) (bool, *models.AppError) {
+	answer, err := in.Ask.AskLine(in.Ctx, "Cleanup will remove older versions: "+pkgman.Strings_Join(old, ", ")+
+		"\nTo get one back, run \"fh version-switch <version>\".\nRemove them? (Y/n)")
+	if err != nil {
+		return false, askError(err, "argman.confirm_no_terminal")
+	}
+	switch pkgman.Strings_ToLower(answer) {
+	case "", "y", "yes":
+		return true, nil
+	}
+	return false, nil
+}
+
+// cleanup removes the old versions and says what was done.
+func cleanup(apps *installman.Manager, old []string) []string {
+	var lines, removed []string
+	for _, v := range old {
+		if err := apps.Remove(v); err != nil {
+			lines = append(lines, "Could not remove every old version: "+errman.Text(err))
+			break
+		}
+		removed = append(removed, v)
+	}
+	if len(removed) > 0 {
+		lines = append([]string{"Removed old versions: " + pkgman.Strings_Join(removed, ", ") + "."}, lines...)
+	}
+	return lines
 }
 
 // runAppMove works out the target version, asks app, DB, both or nothing,
@@ -108,6 +170,19 @@ func runAppMove(in HandlerInput, mv appMove) (string, *models.AppError) {
 		}
 	}
 
+	var old []string
+	clean := true
+	if mv.prune {
+		if old, err = apps.Prunable(to, in.KeepPrevious); err != nil {
+			return "", err
+		}
+		if len(old) > 0 && in.ConfirmUpdates {
+			if clean, err = askCleanup(in, old); err != nil {
+				return "", err
+			}
+		}
+	}
+
 	crossed, complete, berr := apps.Crossed(in.Ctx, from, to)
 	if berr != nil {
 		return "", berr
@@ -133,14 +208,12 @@ func runAppMove(in HandlerInput, mv appMove) (string, *models.AppError) {
 		return "", err
 	}
 	lines := []string{"Switched the app from " + from + " to " + to + "."}
-	if mv.prune {
-		removed, perr := apps.Prune(in.KeepPrevious)
-		if len(removed) > 0 {
-			lines = append(lines, "Removed old versions: "+pkgman.Strings_Join(removed, ", ")+".")
-		}
-		if perr != nil {
-			lines = append(lines, "Could not remove every old version: "+errman.Text(perr))
-		}
+	switch {
+	case len(old) == 0:
+	case clean:
+		lines = append(lines, cleanup(apps, old)...)
+	default:
+		lines = append(lines, "Kept old versions: "+pkgman.Strings_Join(old, ", ")+".")
 	}
 
 	if !both {

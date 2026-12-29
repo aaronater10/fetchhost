@@ -9,7 +9,7 @@ import (
 func TestInternalCommands(t *testing.T) {
 	want := map[string]ArgRule{
 		"help": ArgOptional, "version": ArgNone, "install": ArgOptional, "update": ArgNone, "version-list": ArgNone,
-		"version-rollback": ArgNone, "version-switch": ArgRequired, "init": ArgNone, "init-shortcut": ArgNone,
+		"version-rollback": ArgNone, "version-switch": ArgRequired, "version-remove": ArgRequired, "init": ArgNone, "init-shortcut": ArgNone,
 		"user-add": ArgRequired, "user-update": ArgOptional, "user-reset": ArgOptional, "user-remove": ArgRequired,
 		"user-remove-all": ArgNone, "user-list": ArgNone, "user-default": ArgRequired,
 		"db-version": ArgNone, "db-update": ArgNone, "db-rollback": ArgNone, "db-status": ArgNone, "db-list": ArgNone,
