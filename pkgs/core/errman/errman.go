@@ -23,8 +23,12 @@ func AttachFile(path string, maxMB, keep int) *models.AppError {
 // Close closes the log file.
 func Close() { std.Close() }
 
-func Debug(msg string)   { std.logAt(pkgman.Log_slog_LevelDebug, "", msg, 1) }
-func Info(msg string)    { std.logAt(pkgman.Log_slog_LevelInfo, "", msg, 1) }
+func Debug(msg string) { std.logAt(pkgman.Log_slog_LevelDebug, "", msg, 1) }
+func Info(msg string)  { std.logAt(pkgman.Log_slog_LevelInfo, "", msg, 1) }
+
+// InfoToFile logs to the log file only, and prints nothing.
+func InfoToFile(msg string) { std.InfoToFile(msg) }
+
 func Success(msg string) { std.logAt(LevelSuccess, "", msg, 1) }
 func Warn(msg string)    { std.logAt(pkgman.Log_slog_LevelWarn, "", msg, 1) }
 func Error(msg string)   { std.logAt(pkgman.Log_slog_LevelError, "", msg, 1) }

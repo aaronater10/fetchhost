@@ -30,5 +30,6 @@ func Apply(conf models.Conf, s Settings) models.Conf {
 	conf.User.PasswordVerification = s.PasswordVerification
 	conf.User.StoreKeyPassphrase = s.StoreKeyPassphrase
 	conf.User.ConfirmUpdates = s.ConfirmUpdates
+	conf.User.UpdateNotices = s.UpdateNotices
 	return conf
 }

@@ -133,7 +133,6 @@ type moveCase struct {
 func moveCases() []moveCase {
 	return []moveCase{
 		{"update", moveUpdate, "", "v0.1.0", "0.2.0", "v0.2.0", "fh db-update"},
-		{"version-latest", moveLatest, "", "v0.1.0", "0.2.0", "v0.2.0", "fh db-update"},
 		{"version-rollback", moveRollback, "", "v0.2.0", "0.0.9", "v0.1.0", "fh db-rollback"},
 		{"version-switch", moveSwitch, "0.2.0", "v0.1.0", "0.2.0", "v0.2.0", "fh db-switch v0.2.0"},
 	}
@@ -182,7 +181,7 @@ func TestAppOrDBQuestion(t *testing.T) {
 }
 
 func TestQuestionText(t *testing.T) {
-	want := "This updates the fetchhost app from 0.1.0 to 0.2.0. It does not change the DB.\n" +
+	want := "This can update the fetchhost app from 0.1.0 to 0.2.0, the DB, or both.\n" +
 		"What do you want to update?\n" +
 		"  a) the app, to 0.2.0\n" +
 		"  d) the DB only (same as \"fh db-update\")\n" +
@@ -192,11 +191,11 @@ func TestQuestionText(t *testing.T) {
 	if got := question(moveUpdate, "0.1.0", "0.2.0", ""); got != want {
 		t.Errorf("got:\n%s", got)
 	}
-	if got := question(moveRollback, "0.1.0", "0.0.9", ""); !pkgman.Strings_HasPrefix(got, "This rolls back the fetchhost app from 0.1.0 to 0.0.9.") ||
+	if got := question(moveRollback, "0.1.0", "0.0.9", ""); !pkgman.Strings_HasPrefix(got, "This can roll back the fetchhost app from 0.1.0 to 0.0.9, the DB, or both.\n") ||
 		!pkgman.Strings_Contains(got, "What do you want to roll back?") {
 		t.Errorf("rollback:\n%s", got)
 	}
-	if got := question(moveSwitch, "0.1.0", "0.2.0", "v0.2.0"); !pkgman.Strings_HasPrefix(got, "This switches the fetchhost app") ||
+	if got := question(moveSwitch, "0.1.0", "0.2.0", "v0.2.0"); !pkgman.Strings_HasPrefix(got, "This can switch the fetchhost app from 0.1.0 to 0.2.0, the DB, or both.\n") ||
 		!pkgman.Strings_Contains(got, "What do you want to switch?") || !pkgman.Strings_Contains(got, `(same as "fh db-switch v0.2.0")`) {
 		t.Errorf("switch:\n%s", got)
 	}
@@ -325,31 +324,29 @@ func TestBothDBStepFails(t *testing.T) {
 }
 
 func TestAlreadyNewest(t *testing.T) {
-	for _, mv := range []appMove{moveUpdate, moveLatest} {
-		// The newest release is the current version.
-		w := newWorld(t)
-		pkgman.OS_RemoveAll(pkgman.Path_filepath_Join(w.releases, "v0.2.0"))
-		out, err := appCmd(mv)(w.in)
-		if err != nil || out != "Already on the newest version (0.1.0)." || len(w.ask.asked) != 0 {
-			t.Errorf("%s newest: %q %v %v", mv.name, out, err, w.ask.asked)
-		}
-		// The newest release is older than the running version: no downgrade.
-		pkgman.OS_RemoveAll(pkgman.Path_filepath_Join(w.releases, "v0.1.0"))
-		w.freshApps()
-		out, err = appCmd(mv)(w.in)
-		if err != nil || out != "The newest release (0.0.9) is older than this version (0.1.0). Nothing was changed." ||
-			len(w.ask.asked) != 0 || w.apps.Current() != "0.1.0" || w.installed(t) != "0.1.0 current" {
-			t.Errorf("%s older: %q %v", mv.name, out, err)
-		}
-		// A pre-release is never the newest.
-		w.publish(t, appRelease{version: "0.3.0-rc.1"})
-		w.freshApps()
-		if out, _ := appCmd(mv)(w.in); !pkgman.Strings_HasPrefix(out, "The newest release (0.0.9)") {
-			t.Errorf("%s pre-release: %q", mv.name, out)
-		}
+	// The newest release is the current version.
+	w := newWorld(t)
+	pkgman.OS_RemoveAll(pkgman.Path_filepath_Join(w.releases, "v0.2.0"))
+	out, err := appCmd(moveUpdate)(w.in)
+	if err != nil || out != "Already on the newest version (0.1.0)." || len(w.ask.asked) != 0 {
+		t.Errorf("newest: %q %v %v", out, err, w.ask.asked)
+	}
+	// The newest release is older than the running version: no downgrade.
+	pkgman.OS_RemoveAll(pkgman.Path_filepath_Join(w.releases, "v0.1.0"))
+	w.freshApps()
+	out, err = appCmd(moveUpdate)(w.in)
+	if err != nil || out != "The newest release (0.0.9) is older than this version (0.1.0). Nothing was changed." ||
+		len(w.ask.asked) != 0 || w.apps.Current() != "0.1.0" || w.installed(t) != "0.1.0 current" {
+		t.Errorf("older: %q %v", out, err)
+	}
+	// A pre-release is never the newest.
+	w.publish(t, appRelease{version: "0.3.0-rc.1"})
+	w.freshApps()
+	if out, _ := appCmd(moveUpdate)(w.in); !pkgman.Strings_HasPrefix(out, "The newest release (0.0.9)") {
+		t.Errorf("pre-release: %q", out)
 	}
 	// version-switch to the current version, and version-switch may go down.
-	w := newWorld(t)
+	w = newWorld(t)
 	w.in.Value = "0.1.0"
 	if out, err := appCmd(moveSwitch)(w.in); err != nil || out != "The app is already at version 0.1.0." || len(w.ask.asked) != 0 {
 		t.Errorf("switch same: %q %v", out, err)
@@ -453,6 +450,55 @@ func TestBreakingQuestion(t *testing.T) {
 	}
 }
 
+// A breaking version that a move passes over is shown, in both directions.
+func TestBreakingInBetween(t *testing.T) {
+	w := newWorld(t)
+	w.publish(t, appRelease{version: "0.2.0", breaking: `{"breaking": true, "note": "the conf layout changed"}`})
+	w.publish(t, appRelease{version: "0.3.0"})
+	w.publish(t, appRelease{version: "0.4.0", breaking: `{"breaking": true, "note": ""}`})
+	w.in.ConfirmUpdates = false
+	const list = "  0.2.0, breaking: the conf layout changed\n"
+	step := func(mv appMove, value, answer, want, at string) {
+		t.Helper()
+		w.in.Value = value
+		w.ask.asked, w.ask.script = nil, []string{answer}
+		appCmd(mv)(w.in)
+		if got := pkgman.Strings_Join(w.ask.asked, "|"); got != want || w.apps.Current() != at {
+			t.Errorf("%s %s: asked %q, now at %s", mv.name, value, got, w.apps.Current())
+		}
+	}
+	up := "This move passes:\n" + list + "Continue? (y/n)"
+	step(moveSwitch, "0.3.0", "n", up, "0.1.0")
+	step(moveSwitch, "0.3.0", "y", up, "0.3.0")
+	step(moveSwitch, "0.1.0", "n", "Going back to 0.1.0 undoes:\n"+list+"Continue? (y/n)", "0.3.0")
+	step(moveSwitch, "0.1.0", "y", "Going back to 0.1.0 undoes:\n"+list+"Continue? (y/n)", "0.1.0")
+	step(moveUpdate, "", "y", "This move passes:\n"+list+"  0.4.0, breaking\nContinue? (y/n)", "0.4.0")
+
+	// One in between that cannot be read is shown too.
+	w = newWorld(t)
+	w.publish(t, appRelease{version: "0.2.0"})
+	w.publish(t, appRelease{version: "0.3.0"})
+	pkgman.OS_Remove(pkgman.Path_filepath_Join(w.releases, "v0.2.0", models.AppSumsSigFile))
+	w.in.ConfirmUpdates = false
+	step(moveUpdate, "", "n", "This move passes:\n  0.2.0, may be breaking (it could not be checked)\nContinue? (y/n)", "0.1.0")
+}
+
+// Offline, a move between installed versions still works, and says that not
+// every version in between could be checked.
+func TestBreakingOffline(t *testing.T) {
+	w := newWorld(t)
+	w.installApp(t, "0.0.9")
+	w.apps.Source = installman.LocalReleases{Dir: "/nonexistent"}
+	var out pkgman.Strings_Builder
+	w.in.ConfirmUpdates, w.in.Out = false, &out
+	if _, err := appCmd(moveRollback)(w.in); err != nil || w.apps.Current() != "0.0.9" || len(w.ask.asked) != 0 {
+		t.Errorf("%v at %s asked %v", err, w.apps.Current(), w.ask.asked)
+	}
+	if !pkgman.Strings_Contains(out.String(), "The list of releases could not be read, so only installed versions were checked for breaking changes.") {
+		t.Errorf("printed %q", out.String())
+	}
+}
+
 func TestAppMoveErrors(t *testing.T) {
 	w := newWorld(t)
 	for name, in := range map[string]HandlerInput{
@@ -495,7 +541,7 @@ func TestAppMoveErrors(t *testing.T) {
 	// No releases folder.
 	in = w.in
 	in.Apps = &installman.Manager{Root: w.apps.Root, Running: "0.1.0", Source: installman.LocalReleases{Dir: "/nonexistent"}, GOOS: "linux", GOARCH: "amd64"}
-	_, err = appCmd(moveLatest)(in)
+	_, err = appCmd(moveUpdate)(in)
 	wantID(t, err, "tools.file_read")
 	// Nothing older to roll back to.
 	w2 := newWorld(t)

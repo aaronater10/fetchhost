@@ -28,8 +28,7 @@ func TestList(t *testing.T) {
 	}
 
 	// An untagged commit is named.
-	e.src.commit(t, sign(t, dbFiles("0.2.1", "0.1.0", 1), "0.2.1", e.src.key), "")
-	e.m.Update(ctx())
+	e.m.Switch(ctx(), e.src.commit(t, sign(t, dbFiles("0.2.1", "0.1.0", 1), "0.2.1", e.src.key), ""))
 	e.out.Reset()
 	out, _ = e.m.List(ctx())
 	if !pkgman.Strings_HasSuffix(out, "\nThe current database ("+e.head(t).Short+") has no release tag.") ||
@@ -50,7 +49,10 @@ func TestListEdges(t *testing.T) {
 	// Only an untagged commit.
 	e := newEnv(t)
 	c := e.src.commit(t, sign(t, dbFiles("0.1.0", "0.1.0", 1), "0.1.0", e.src.key), "")
-	e.install(t)
+	e.repo.Ensure(ctx())
+	if _, err := e.m.Switch(ctx(), c); err != nil {
+		t.Fatal(err)
+	}
 	out, err := e.m.List(ctx())
 	if err != nil || out != "No database release tags yet.\nThe current database ("+c[:7]+") has no release tag." {
 		t.Errorf("no tags: %q %v", out, err)
@@ -107,8 +109,7 @@ func TestVersion(t *testing.T) {
 
 	// No tag.
 	e.m.Schema = models.SchemaRange{Min: 1, Max: 1}
-	e.src.commit(t, sign(t, dbFiles("0.1.1", "0.1.0", 1), "0.1.1", e.src.key), "")
-	e.m.Update(ctx())
+	e.m.Switch(ctx(), e.src.commit(t, sign(t, dbFiles("0.1.1", "0.1.0", 1), "0.1.1", e.src.key), ""))
 	if out, _ := e.m.Version(); !pkgman.Strings_HasPrefix(out, "DB version:    none\n") {
 		t.Errorf("no tag: %q", out)
 	}
@@ -121,40 +122,46 @@ func TestStatusText(t *testing.T) {
 	e.install(t)
 
 	out, err := e.m.StatusText(ctx())
-	want := "DB version:    v0.2.0 (" + two[:7] + ")\n" +
-		"Mainline tip:  v0.2.0 (" + two[:7] + ")\n" +
-		"Position:      on the mainline, at the newest commit\n" +
-		"Edited files:  none\n" +
-		"Readable:      yes\n" +
-		"Signed record: ok"
+	want := "DB version:     v0.2.0 (" + two[:7] + ")\n" +
+		"Newest release: v0.2.0 (" + two[:7] + ")\n" +
+		"Position:       on the mainline, at the newest release\n" +
+		"Edited files:   none\n" +
+		"Readable:       yes\n" +
+		"Signed record:  ok"
 	if err != nil || out != want {
 		t.Fatalf("status:\n%s\n%v", out, err)
 	}
 
+	// A merge that is not signed yet is not counted.
+	e.src.merge(t, "0.3.0")
+	if out, _ := e.m.StatusText(ctx()); out != want {
+		t.Errorf("merge waiting:\n%s", out)
+	}
 	e.src.release(t, "0.3.0")
+	e.src.merge(t, "0.4.0")
 	e.src.release(t, "0.4.0")
-	if out, _ := e.m.StatusText(ctx()); !pkgman.Strings_Contains(out, "Position:      on the mainline, 2 newer commits available\n") {
+	if out, _ := e.m.StatusText(ctx()); !pkgman.Strings_Contains(out, "Position:       on the mainline, 2 newer releases available\n") {
 		t.Errorf("behind: %q", out)
 	}
 	e.m.Rollback(ctx())
-	if out, _ := e.m.StatusText(ctx()); !pkgman.Strings_Contains(out, "detached (after db-rollback or db-switch), 3 newer commits available") {
+	if out, _ := e.m.StatusText(ctx()); !pkgman.Strings_Contains(out, "detached (after db-rollback or db-switch), 3 newer releases available") {
 		t.Errorf("detached: %q", out)
 	}
 	e.m.Update(ctx())
 	e.m.Rollback(ctx())
-	if out, _ := e.m.StatusText(ctx()); !pkgman.Strings_Contains(out, "detached (after db-rollback or db-switch), 1 newer commit available") {
+	if out, _ := e.m.StatusText(ctx()); !pkgman.Strings_Contains(out, "detached (after db-rollback or db-switch), 1 newer release available") {
 		t.Errorf("one behind: %q", out)
 	}
 
 	pkgman.OS_WriteFile(pkgman.Path_filepath_Join(e.dbDir, "fetchhost.fhdb"), []byte("my change"), 0o644)
-	if out, _ := e.m.StatusText(ctx()); !pkgman.Strings_Contains(out, `Edited files:  "fetchhost.fhdb" (run "fh db-update" to restore)`) {
+	if out, _ := e.m.StatusText(ctx()); !pkgman.Strings_Contains(out, `Edited files:   "fetchhost.fhdb" (run "fh db-update" to restore)`) {
 		t.Errorf("edited: %q", out)
 	}
 
 	// Offline: the local state with a note.
 	e.src.offline(t)
 	out, err = e.m.StatusText(ctx())
-	if err != nil || !pkgman.Strings_Contains(out, "1 newer commit available (could not check for newer: ") {
+	if err != nil || !pkgman.Strings_Contains(out, "1 newer release available (could not check for newer: ") {
 		t.Errorf("offline: %q %v", out, err)
 	}
 	if pkgman.Strings_Contains(out, e.src.key.pub) || pkgman.Strings_Contains(out, "BEGIN") {
@@ -167,8 +174,21 @@ func TestStatusTextEdges(t *testing.T) {
 	h := e.history(t)
 	e.install(t)
 	e.repo.Checkout(h.side, false)
-	if out, _ := e.m.StatusText(ctx()); !pkgman.Strings_Contains(out, "Position:      detached (after db-rollback or db-switch), not on the mainline history") {
+	if out, _ := e.m.StatusText(ctx()); !pkgman.Strings_Contains(out, "Position:       detached (after db-rollback or db-switch), not on the mainline history") {
 		t.Errorf("side: %q", out)
+	}
+	e.repo.Checkout(h.tip, false)
+	if out, _ := e.m.StatusText(ctx()); !pkgman.Strings_Contains(out, "db-switch), at a commit after the newest release\n") {
+		t.Errorf("newest commit: %q", out)
+	}
+
+	// No release yet.
+	e4 := newEnv(t)
+	c := e4.src.commit(t, sign(t, dbFiles("0.1.0", "0.1.0", 1), "0.1.0", e4.src.key), "")
+	e4.repo.Ensure(ctx())
+	e4.m.Switch(ctx(), c)
+	if out, err := e4.m.StatusText(ctx()); err != nil || !pkgman.Strings_Contains(out, "Newest release: none\n") {
+		t.Errorf("no release: %q %v", out, err)
 	}
 
 	e2 := newEnv(t)

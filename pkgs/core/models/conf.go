@@ -56,6 +56,7 @@ type ConfUser struct {
 	ConfirmSensitive     bool `json:"confirm_sensitive"`
 	StoreKeyPassphrase   bool `json:"store_key_passphrase"`
 	ConfirmUpdates       bool `json:"confirm_updates"`
+	UpdateNotices        bool `json:"update_notices"`
 }
 
 type ConfArgman struct {
@@ -136,6 +137,7 @@ type ConfUpdates struct {
 	ConnectTimeoutSec int        `json:"connect_timeout_sec"`
 	HTTPTimeoutSec    int        `json:"http_timeout_sec"` // whole request, download included
 	MaxDownloadMB     int        `json:"max_download_mb"`
+	NoticeTimeoutSec  int        `json:"notice_timeout_sec"` // the daily look for updates
 	DB                ConfDBRepo `json:"db"`
 }
 

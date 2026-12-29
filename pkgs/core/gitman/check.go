@@ -32,11 +32,11 @@ func (m *Manager) Check(ctx pkgman.Context_Context, move Move, spec string) (mod
 		if err := m.Repo.Fetch(ctx); err != nil {
 			return models.DBRev{}, err
 		}
-		if rev, err = m.Repo.MainlineTip(); err != nil {
+		if rev, err = m.Repo.NewestRelease(); err != nil {
 			return models.DBRev{}, err
 		}
 	case MoveRollback:
-		if rev, err = m.Repo.ParentOf(st.Head.Hash); err != nil {
+		if rev, err = m.Repo.ReleaseBefore(st.Head.Hash); err != nil {
 			return models.DBRev{}, err
 		}
 	case MoveSwitch:
@@ -76,4 +76,30 @@ func (m *Manager) CompatText() string {
 			"). Run \"fh db-list\" to see the versions it can read, then \"fh db-switch <tag>\"."
 	}
 	return "The database " + label + " works with fetchhost " + m.AppVersion + "."
+}
+
+// Newer names the newest release when it is after the checked-out DB. It
+// uses the last fetched copy, with no network. A release that db-update
+// would refuse is not named, unless a newer app is all it needs.
+func (m *Manager) Newer() (models.DBUpdate, bool) {
+	st, err := m.Repo.Status()
+	if err != nil || st.Fresh || st.Behind < 1 {
+		return models.DBUpdate{}, false
+	}
+	u := models.DBUpdate{Version: shortLabel(st.Newest), Current: shortLabel(st.Head)}
+	if _, _, _, err := m.verify(st.Newest); err != nil {
+		if err.ID != "gitman.needs_newer" {
+			return models.DBUpdate{}, false
+		}
+		u.NeedsApp = err.Args["needed"]
+	}
+	return u, true
+}
+
+// shortLabel is a commit's newest release tag, or its short hash.
+func shortLabel(r models.DBRev) string {
+	if len(r.Tags) == 0 {
+		return r.Short
+	}
+	return r.Tags[0]
 }

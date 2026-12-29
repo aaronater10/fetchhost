@@ -62,8 +62,8 @@ func (g *Repo) open() *models.AppError {
 
 // Ensure clones the repo when the DB folder is missing. The clone goes to a
 // temporary folder first and is renamed into place, so a failed download
-// leaves nothing behind. Files are not checked out: the caller verifies the
-// tip first.
+// leaves nothing behind. Files are not checked out: the caller verifies a
+// release first.
 func (g *Repo) Ensure(ctx pkgman.Context_Context) (bool, *models.AppError) {
 	if _, err := pkgman.OS_Lstat(g.Dir); err == nil {
 		return false, nil
@@ -261,31 +261,102 @@ func isHex(s string) bool {
 	return true
 }
 
-// MainlineTip returns the newest fetched mainline commit.
-func (g *Repo) MainlineTip() (models.DBRev, *models.AppError) {
+// mainlineTip returns the newest fetched mainline commit. It may be a merge
+// that is not signed yet.
+func (g *Repo) mainlineTip() (string, *models.AppError) {
 	if err := g.open(); err != nil {
-		return models.DBRev{}, err
+		return "", err
 	}
 	ref, err := g.r.Reference(pkgman.Git_plumbing_NewRemoteReferenceName(remoteName, g.Branch), true)
 	if err != nil {
-		return models.DBRev{}, models.NewAppError("gitman.no_mainline", err).With("branch", g.Branch)
+		return "", models.NewAppError("gitman.no_mainline", err).With("branch", g.Branch)
 	}
-	return g.rev(ref.Hash().String())
+	return ref.Hash().String(), nil
 }
 
-// ParentOf returns the first parent of a commit.
-func (g *Repo) ParentOf(hash string) (models.DBRev, *models.AppError) {
+// NewestRelease returns the newest mainline commit that has a release tag.
+func (g *Repo) NewestRelease() (models.DBRev, *models.AppError) {
+	tip, err := g.mainlineTip()
+	if err != nil {
+		return models.DBRev{}, err
+	}
+	newest, err := g.findRelease(tip, true)
+	if err == nil && newest == "" {
+		err = models.NewAppError("gitman.no_release", nil)
+	}
+	if err != nil {
+		return models.DBRev{}, err
+	}
+	return g.rev(newest)
+}
+
+// ReleaseBefore returns the newest release that a commit comes after. The
+// commit itself does not count.
+func (g *Repo) ReleaseBefore(hash string) (models.DBRev, *models.AppError) {
 	if err := g.open(); err != nil {
 		return models.DBRev{}, err
 	}
-	c, err := g.r.CommitObject(pkgman.Git_plumbing_NewHash(hash))
+	older, err := g.findRelease(hash, false)
 	if err != nil {
-		return models.DBRev{}, repoError(err)
+		return models.DBRev{}, err
 	}
-	if len(c.ParentHashes) == 0 {
-		return models.DBRev{}, models.NewAppError("gitman.no_parent", nil).With("rev", hash[:7])
+	if older == "" {
+		rev, err := g.rev(hash)
+		if err != nil {
+			return models.DBRev{}, err
+		}
+		return models.DBRev{}, models.NewAppError("gitman.no_earlier", nil).With("rev", Label(rev))
 	}
-	return g.rev(c.ParentHashes[0].String())
+	return g.rev(older)
+}
+
+// findRelease walks back from a commit to the first one with a release tag,
+// or "" when there is none. self says whether the commit itself counts.
+func (g *Repo) findRelease(from string, self bool) (string, *models.AppError) {
+	released, aerr := g.released()
+	if aerr != nil {
+		return "", aerr
+	}
+	found := ""
+	err := g.walkBack(from, func(hash string) bool {
+		if released[hash] && (self || hash != from) {
+			found = hash
+		}
+		return found == ""
+	})
+	if err != nil {
+		return "", repoError(err)
+	}
+	return found, nil
+}
+
+// released is the set of commits with a release tag.
+func (g *Repo) released() (map[string]bool, *models.AppError) {
+	tags, err := g.Tags()
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, t := range tags {
+		out[t.Hash] = true
+	}
+	return out, nil
+}
+
+// walkBack visits a commit and then its first parents, until visit gives
+// false or the history ends.
+func (g *Repo) walkBack(from string, visit func(hash string) bool) error {
+	h := pkgman.Git_plumbing_NewHash(from)
+	for {
+		c, err := g.r.CommitObject(h)
+		if err != nil {
+			return err
+		}
+		if !visit(h.String()) || len(c.ParentHashes) == 0 {
+			return nil
+		}
+		h = c.ParentHashes[0]
+	}
 }
 
 // FilesAt reads files from a commit without touching the working folder.
@@ -392,10 +463,12 @@ func (g *Repo) Status() (models.DBRepoStatus, *models.AppError) {
 	if st.Head, aerr = g.rev(ref.Hash().String()); aerr != nil {
 		return st, aerr
 	}
-	if st.Tip, aerr = g.MainlineTip(); aerr != nil {
+	if st.Newest, aerr = g.NewestRelease(); aerr != nil && aerr.ID != "gitman.no_release" {
 		return st, aerr
 	}
-	st.Behind = g.behind(st.Tip.Hash, st.Head.Hash)
+	if st.Behind, aerr = g.behind(st.Head.Hash); aerr != nil {
+		return st, aerr
+	}
 
 	if _, err := pkgman.OS_Lstat(pkgman.Path_filepath_Join(g.Dir, ".git", "index")); err != nil {
 		st.Fresh = true
@@ -414,21 +487,32 @@ func (g *Repo) Status() (models.DBRepoStatus, *models.AppError) {
 	return st, nil
 }
 
-// behind counts mainline commits from the tip back to head along first
-// parents. It is -1 when head is not found on the mainline.
-func (g *Repo) behind(tip, head string) int {
-	h := pkgman.Git_plumbing_NewHash(tip)
-	for n := 0; n < 100000; n++ {
-		if h.String() == head {
-			return n
-		}
-		c, err := g.r.CommitObject(h)
-		if err != nil || len(c.ParentHashes) == 0 {
-			return -1
-		}
-		h = c.ParentHashes[0]
+// behind counts the mainline releases after head. It is -1 when head is not
+// found on the mainline.
+func (g *Repo) behind(head string) (int, *models.AppError) {
+	tip, aerr := g.mainlineTip()
+	if aerr != nil {
+		return 0, aerr
 	}
-	return -1
+	released, aerr := g.released()
+	if aerr != nil {
+		return 0, aerr
+	}
+	n, found := 0, false
+	err := g.walkBack(tip, func(hash string) bool {
+		found = hash == head
+		if !found && released[hash] {
+			n++
+		}
+		return !found
+	})
+	if err != nil {
+		return 0, repoError(err)
+	}
+	if !found {
+		return -1, nil
+	}
+	return n, nil
 }
 
 func repoError(err error) *models.AppError {

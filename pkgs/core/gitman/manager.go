@@ -50,9 +50,9 @@ func Label(r models.DBRev) string {
 	return pkgman.Strings_Join(r.Tags, ", ") + " (" + r.Short + ")"
 }
 
-// Install gets the DB ready on first run: clone, then move to the mainline
-// tip with the usual checks. It does nothing when the DB folder exists. If the
-// tip cannot be applied, the new clone is removed so the next run tries again.
+// Install gets the DB ready on first run: clone, then move to the newest
+// release with the usual checks. It does nothing when the DB folder exists. If
+// the release cannot be applied, the new clone is removed so the next run tries again.
 func (m *Manager) Install(ctx pkgman.Context_Context) *models.AppError {
 	m.say("No database yet, so it is downloaded first.")
 	cloned, err := m.Repo.Ensure(ctx)
@@ -70,7 +70,7 @@ func (m *Manager) Install(ctx pkgman.Context_Context) *models.AppError {
 	return nil
 }
 
-// Update moves the DB to the newest mainline commit. It never asks: edited
+// Update moves the DB to the newest release. It never asks: edited
 // managed files are named in a warning and overwritten.
 func (m *Manager) Update(ctx pkgman.Context_Context) (string, *models.AppError) {
 	cloned, err := m.Repo.Ensure(ctx)
@@ -92,7 +92,7 @@ func (m *Manager) Update(ctx pkgman.Context_Context) (string, *models.AppError) 
 }
 
 func (m *Manager) update(ctx pkgman.Context_Context) (string, *models.AppError) {
-	tip, err := m.Repo.MainlineTip()
+	newest, err := m.Repo.NewestRelease()
 	if err != nil {
 		return "", err
 	}
@@ -100,13 +100,13 @@ func (m *Manager) update(ctx pkgman.Context_Context) (string, *models.AppError) 
 	if err != nil {
 		return "", err
 	}
-	if !st.Fresh && st.OnMainline && st.Head.Hash == tip.Hash && len(st.Edited) == 0 && m.recordOK() {
-		return "The database is up to date: " + Label(tip) + ".", nil
+	if !st.Fresh && st.OnMainline && st.Head.Hash == newest.Hash && len(st.Edited) == 0 && m.recordOK() {
+		return "The database is up to date: " + Label(newest) + ".", nil
 	}
-	return m.apply(ctx, st, tip, true, false)
+	return m.apply(ctx, st, newest, true, false)
 }
 
-// Rollback moves the DB back one commit (the first parent).
+// Rollback moves the DB to the release before the current commit.
 func (m *Manager) Rollback(ctx pkgman.Context_Context) (string, *models.AppError) {
 	st, err := m.Repo.Status()
 	if err != nil {
@@ -115,11 +115,11 @@ func (m *Manager) Rollback(ctx pkgman.Context_Context) (string, *models.AppError
 	if st.Fresh {
 		return "", models.NewAppError("gitman.no_db", nil).With("dir", m.DBDir)
 	}
-	parent, err := m.Repo.ParentOf(st.Head.Hash)
+	older, err := m.Repo.ReleaseBefore(st.Head.Hash)
 	if err != nil {
 		return "", err
 	}
-	return m.apply(ctx, st, parent, false, true)
+	return m.apply(ctx, st, older, false, true)
 }
 
 // Switch moves the DB to a release tag or commit. HEAD is left detached.

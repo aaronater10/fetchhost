@@ -21,9 +21,11 @@ func (errRepo) Head() (models.DBRev, *models.AppError)                 { return 
 func (errRepo) ResolveRevision(string) (models.DBRev, *models.AppError) {
 	return models.DBRev{}, repoErr
 }
-func (errRepo) TagsAt(string) ([]string, *models.AppError)       { return nil, repoErr }
-func (errRepo) MainlineTip() (models.DBRev, *models.AppError)    { return models.DBRev{}, repoErr }
-func (errRepo) ParentOf(string) (models.DBRev, *models.AppError) { return models.DBRev{}, repoErr }
+func (errRepo) TagsAt(string) ([]string, *models.AppError)      { return nil, repoErr }
+func (errRepo) NewestRelease() (models.DBRev, *models.AppError) { return models.DBRev{}, repoErr }
+func (errRepo) ReleaseBefore(string) (models.DBRev, *models.AppError) {
+	return models.DBRev{}, repoErr
+}
 func (errRepo) FilesAt(string, []string) (map[string][]byte, *models.AppError) {
 	return nil, repoErr
 }

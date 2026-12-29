@@ -136,18 +136,22 @@ func TestTagsAndRevisions(t *testing.T) {
 		t.Errorf("tip tags %v", at)
 	}
 
-	tip, err := e.repo.MainlineTip()
-	if err != nil || tip.Hash != h.tip || tip.Short != h.tip[:7] {
-		t.Errorf("tip %+v %v", tip, err)
+	// Not the untagged newest commit, and not v0.9.0, which is not on main.
+	newest, err := e.repo.NewestRelease()
+	if err != nil || newest.Hash != h.c3 || newest.Short != h.c3[:7] || pkgman.Strings_Join(newest.Tags, " ") != "v0.3.0" {
+		t.Errorf("newest %+v %v", newest, err)
 	}
-	for child, parent := range map[string]string{h.tip: h.c3, h.c3: h.c2, h.c2: h.c1, h.side: h.c3} {
-		if p, err := e.repo.ParentOf(child); err != nil || p.Hash != parent {
-			t.Errorf("ParentOf(%s) = %s %v", child[:7], p.Hash, err)
+	for from, want := range map[string]string{h.tip: h.c3, h.c3: h.c2, h.c2: h.c1, h.side: h.c3} {
+		if rev, err := e.repo.ReleaseBefore(from); err != nil || rev.Hash != want {
+			t.Errorf("ReleaseBefore(%s) = %s %v", from[:7], rev.Hash, err)
 		}
 	}
-	_, err = e.repo.ParentOf(h.c1)
-	wantID(t, err, "gitman.no_parent")
-	_, err = e.repo.ParentOf(pkgman.Strings_Repeat("ab", 20))
+	_, err = e.repo.ReleaseBefore(h.c1)
+	wantID(t, err, "gitman.no_earlier")
+	if err.Args["rev"] != "v0.1.0 ("+h.c1[:7]+")" {
+		t.Errorf("args %v", err.Args)
+	}
+	_, err = e.repo.ReleaseBefore(pkgman.Strings_Repeat("ab", 20))
 	wantID(t, err, "gitman.repo_error")
 
 	for spec, want := range map[string]string{
@@ -266,7 +270,7 @@ func TestCheckoutAndStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	st, err := e.repo.Status()
-	if err != nil || st.Fresh || !st.OnMainline || st.Head.Hash != h.tip || st.Tip.Hash != h.tip || st.Behind != 0 || len(st.Edited) != 0 {
+	if err != nil || st.Fresh || !st.OnMainline || st.Head.Hash != h.tip || st.Newest.Hash != h.c3 || st.Behind != 0 || len(st.Edited) != 0 {
 		t.Fatalf("tip: %+v %v", st, err)
 	}
 	if exists(pkgman.Path_filepath_Join(e.dbDir, "extra.txt")) {
@@ -282,7 +286,7 @@ func TestCheckoutAndStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	st, _ = e.repo.Status()
-	if st.OnMainline || st.Head.Hash != h.c2 || st.Behind != 2 || pkgman.Strings_Join(st.Head.Tags, " ") != "v0.2.0" {
+	if st.OnMainline || st.Head.Hash != h.c2 || st.Behind != 1 || pkgman.Strings_Join(st.Head.Tags, " ") != "v0.2.0" {
 		t.Errorf("v0.2.0: %+v", st)
 	}
 	if exists(pkgman.Path_filepath_Join(e.dbDir, "extra.txt")) {
@@ -307,7 +311,7 @@ func TestCheckoutAndStatus(t *testing.T) {
 	if err := e.repo.Checkout(h.c1, false); err != nil {
 		t.Fatal(err)
 	}
-	if st, _ := e.repo.Status(); st.Head.Hash != h.c1 || len(st.Edited) != 0 || st.Behind != 3 {
+	if st, _ := e.repo.Status(); st.Head.Hash != h.c1 || len(st.Edited) != 0 || st.Behind != 2 {
 		t.Errorf("c1: %+v", st)
 	}
 
@@ -332,8 +336,8 @@ func TestFetch(t *testing.T) {
 	if err := e.repo.Fetch(ctx()); err != nil {
 		t.Fatal(err)
 	}
-	if tip, _ := e.repo.MainlineTip(); tip.Hash != next || pkgman.Strings_Join(tip.Tags, "") != "v0.2.0" {
-		t.Errorf("tip %+v", tip)
+	if rev, _ := e.repo.NewestRelease(); rev.Hash != next || pkgman.Strings_Join(rev.Tags, "") != "v0.2.0" {
+		t.Errorf("newest %+v", rev)
 	}
 	// A tag moved on the source is moved here too.
 	e.src.r.DeleteTag("v0.2.0")
@@ -393,7 +397,7 @@ func TestNoMainline(t *testing.T) {
 	e.src.release(t, "0.1.0")
 	e.repo.Ensure(ctx())
 	r := NewRepo(e.dbDir, e.src.url, "stable", managed)
-	_, err := r.MainlineTip()
+	_, err := r.NewestRelease()
 	wantID(t, err, "gitman.no_mainline")
 	if err.Args["branch"] != "stable" {
 		t.Errorf("args %v", err.Args)

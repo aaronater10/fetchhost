@@ -96,6 +96,7 @@ func checkConf(c *models.Conf) string {
 		{"updates.connect_timeout_sec", c.Updates.ConnectTimeoutSec, 1},
 		{"updates.http_timeout_sec", c.Updates.HTTPTimeoutSec, 1},
 		{"updates.max_download_mb", c.Updates.MaxDownloadMB, 1},
+		{"updates.notice_timeout_sec", c.Updates.NoticeTimeoutSec, 1},
 	}
 	for _, a := range atLeast {
 		if a.val < a.min {

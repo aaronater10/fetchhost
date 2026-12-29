@@ -44,6 +44,25 @@ fetchhost: {{.App}}
 DB: {{if .DB}}{{.DB}}{{else}}not loaded{{end}}
 {{- end}}
 
+{{define "updates_line" -}}
+========================================================================
+{{- end}}
+
+{{define "updates" -}}
+{{template "updates_line"}}
+{{- with .App}}
+  App Update Available: {{.Version}} (you have {{.Current}})
+  Run: fh update
+{{- end}}
+{{- if and .App .DB}}
+{{end}}
+{{- with .DB}}
+  DB Update Available: {{.Version}} (you have {{.Current}})
+  {{if .NeedsApp}}Needs fetchhost {{.NeedsApp}} or newer. Run: fh update{{else}}Run: fh db-update{{end}}
+{{- end}}
+{{template "updates_line"}}
+{{- end}}
+
 {{define "installed" -}}
 Installed fetchhost {{.Version}} in {{.Folder}}
 

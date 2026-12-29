@@ -88,17 +88,25 @@ func (m *Manager) StatusText(ctx pkgman.Context_Context) (string, *models.AppErr
 		return "", models.NewAppError("gitman.no_db", nil).With("dir", m.DBDir)
 	}
 
+	newest := "none"
+	if st.Newest.Hash != "" {
+		newest = Label(st.Newest)
+	}
 	position := "on the mainline"
 	if !st.OnMainline {
 		position = "detached (after db-rollback or db-switch)"
 	}
 	switch {
-	case st.Head.Hash == st.Tip.Hash:
-		position += ", at the newest commit"
-	case st.Behind > 0:
-		position += ", " + plural(st.Behind, "newer commit") + " available"
-	default:
+	case st.Behind < 0:
 		position += ", not on the mainline history"
+	case st.Behind > 0:
+		position += ", " + plural(st.Behind, "newer release") + " available"
+	case st.Newest.Hash == "":
+		position += ", and there is no release yet"
+	case st.Head.Hash == st.Newest.Hash:
+		position += ", at the newest release"
+	default:
+		position += ", at a commit after the newest release"
 	}
 	if fetchErr != nil {
 		position += " (could not check for newer: " + fetchErr.Args["reason"] + ")"
@@ -109,7 +117,7 @@ func (m *Manager) StatusText(ctx pkgman.Context_Context) (string, *models.AppErr
 	}
 	return rows([][2]string{
 		{"DB version:", Label(st.Head)},
-		{"Mainline tip:", Label(st.Tip)},
+		{"Newest release:", newest},
 		{"Position:", position},
 		{"Edited files:", edited},
 		{"Readable:", m.readableText(st.Head.Hash)},

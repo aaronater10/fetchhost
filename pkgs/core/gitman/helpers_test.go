@@ -138,6 +138,19 @@ func (s *source) release(t *testing.T, version string) string {
 	return s.commit(t, sign(t, dbFiles(version, "0.1.0", 1), version, s.key), "v"+version)
 }
 
+// merge changes the DB files on main and leaves the old manifest, as a merge
+// that is not signed yet does.
+func (s *source) merge(t *testing.T, version string) string {
+	t.Helper()
+	files := dbFiles(version, "0.1.0", 1)
+	for _, name := range []string{models.DBManifestFile, models.DBManifestSigFile} {
+		if data, err := pkgman.OS_ReadFile(pkgman.Path_filepath_Join(s.dir, name)); err == nil {
+			files[name] = string(data)
+		}
+	}
+	return s.commit(t, files, "")
+}
+
 // offline makes the source unreachable until the test ends or online is
 // called.
 func (s *source) offline(t *testing.T) (online func()) {

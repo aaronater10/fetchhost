@@ -310,19 +310,23 @@
         "title": "Ambiguous commit",
         "msg": ["More than one commit starts with \"{rev}\". Type more of the hash"]
     },
-    "gitman.no_parent": {
+    "gitman.no_release": {
+        "title": "No database release",
+        "msg": ["The database repo has no signed release yet, so there is nothing to download. Try again later"]
+    },
+    "gitman.no_earlier": {
         "title": "Nothing to roll back to",
-        "msg": ["The database is at its first commit ({rev}), so there is no earlier version"]
+        "msg": ["There is no database release before {rev}. The current database was kept"]
     },
     "gitman.files_missing": {
         "title": "Database refused",
         "msg": ["{rev} has no \"{file}\", so it was not applied. The current database was kept"]
     },
     "gitman.unsigned": {
-        "title": "Database not signed yet",
+        "title": "Database not signed",
         "msg": [
-            "{rev} is not signed yet, so it was not applied. The current database was kept. ",
-            "A new commit is signed a few minutes after it lands; try again later"
+            "{rev} is not signed, so it was not applied. The current database was kept. ",
+            "Run \"fh db-list\" to see the releases"
         ]
     },
     "gitman.signature_bad": {

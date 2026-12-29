@@ -181,6 +181,13 @@ func (l *Logger) write(level pkgman.Log_slog_Level, fr pkgman.Runtime_Frame, mod
 	}
 }
 
+// InfoToFile logs an INFO line to the log file only, and prints nothing.
+func (l *Logger) InfoToFile(msg string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.toFile(pkgman.Time_Now().Format(timeLayout) + " [" + appPrefix + ": INFO] " + msg + "\n")
+}
+
 // toFile writes a line to the log file. On failure the file is dropped.
 // The caller holds l.mu.
 func (l *Logger) toFile(line string) {

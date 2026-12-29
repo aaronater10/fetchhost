@@ -14,8 +14,8 @@ type DBRepo interface {
 	Head() (DBRev, *AppError)
 	ResolveRevision(spec string) (DBRev, *AppError) // a tag, a full hash or a hash prefix
 	TagsAt(hash string) ([]string, *AppError)
-	MainlineTip() (DBRev, *AppError)
-	ParentOf(hash string) (DBRev, *AppError) // first parent
+	NewestRelease() (DBRev, *AppError)            // on the mainline
+	ReleaseBefore(hash string) (DBRev, *AppError) // the release a commit comes after
 	FilesAt(hash string, names []string) (map[string][]byte, *AppError)
 	HeaderAt(hash, name string) (DBHeader, *AppError)
 	ManifestAt(hash string) (manifest, sig []byte, err *AppError)
@@ -39,9 +39,9 @@ type DBTag struct {
 // DBRepoStatus is where the DB folder stands.
 type DBRepoStatus struct {
 	Head       DBRev
-	Tip        DBRev
+	Newest     DBRev    // newest release; empty when there is none
 	OnMainline bool     // HEAD is the mainline branch, not detached
-	Behind     int      // mainline commits after HEAD; -1 when HEAD is not on the mainline
+	Behind     int      // newer releases after HEAD; -1 when HEAD is not on the mainline
 	Edited     []string // managed files changed or removed on disk
 	Fresh      bool     // cloned but never checked out
 }
