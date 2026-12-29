@@ -43,7 +43,7 @@ func run(args []string, out pkgman.IO_Writer) error {
 // repoAbove returns the git repo that dir is in, or "".
 func repoAbove(dir string) string {
 	for {
-		if _, err := pkgman.OS_Lstat(pkgman.Path_filepath_Join(dir, ".git")); err == nil {
+		if isRepo(pkgman.Path_filepath_Join(dir, ".git")) {
 			return dir
 		}
 		up := pkgman.Path_filepath_Dir(dir)
@@ -52,6 +52,20 @@ func repoAbove(dir string) string {
 		}
 		dir = up
 	}
+}
+
+// isRepo tells if path, named .git, is there and is not just an empty folder.
+// Git does not see an empty one as a repo either.
+func isRepo(path string) bool {
+	info, err := pkgman.OS_Lstat(path)
+	if err != nil {
+		return false
+	}
+	if !info.IsDir() {
+		return true
+	}
+	entries, err := pkgman.OS_ReadDir(path)
+	return err != nil || len(entries) > 0
 }
 
 // save writes a new file with mode 0600. It never replaces one.
