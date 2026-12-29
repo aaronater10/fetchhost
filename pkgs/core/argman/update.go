@@ -27,9 +27,12 @@ func appCmd(mv appMove) Handler {
 		if in.Apps == nil || in.DBRepo == nil || in.DBRepoFor == nil || in.Ask == nil {
 			return "", models.NewAppError("errman.internal", nil)
 		}
-		// confirm_updates comes from user.conf, so a bad file stops here.
+		// A bad user.conf must not block the way to a version that can read it.
+		// confirm_updates is unknown then, so always ask.
 		if in.UsersErr != nil {
-			return "", asAppError(in.UsersErr)
+			say(in.Out, errman.Text(asAppError(in.UsersErr)),
+				"Your settings could not be used, so this command asks before it changes anything.", "")
+			in.ConfirmUpdates = true
 		}
 		return runAppMove(in, mv)
 	}

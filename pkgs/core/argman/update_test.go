@@ -499,6 +499,43 @@ func TestBreakingOffline(t *testing.T) {
 	}
 }
 
+// A user.conf that cannot be used must not block the way to another version.
+// confirm_updates is then unknown, so the question is always asked.
+func TestAppMoveBadUserConf(t *testing.T) {
+	for _, c := range []struct {
+		mv        appMove
+		value, to string
+	}{
+		{moveUpdate, "", "0.2.0"},
+		{moveSwitch, "0.2.0", "0.2.0"},
+		{moveRollback, "", "0.0.9"},
+	} {
+		for _, answer := range []string{"a", "n"} {
+			w := newWorld(t)
+			w.publish(t, appRelease{version: "0.2.0"})
+			var out pkgman.Strings_Builder
+			w.in.Value, w.in.Out, w.in.ConfirmUpdates = c.value, &out, false
+			w.in.UsersErr = models.NewAppError("userman.conf_invalid", nil).With("file", "/x/user.conf")
+			w.ask.script = []string{answer}
+			_, err := appCmd(c.mv)(w.in)
+			want := c.to
+			if answer == "n" {
+				want = "0.1.0"
+				wantID(t, err, "argman.nothing_changed")
+			} else if err != nil {
+				t.Errorf("%s: %v", c.mv.name, err)
+			}
+			if w.apps.Current() != want || len(w.ask.asked) != 1 {
+				t.Errorf("%s %s: at %s, asked %v", c.mv.name, answer, w.apps.Current(), w.ask.asked)
+			}
+			if !pkgman.Strings_Contains(out.String(), `The file "/x/user.conf" could not be read as settings`) ||
+				!pkgman.Strings_Contains(out.String(), "so this command asks before it changes anything") {
+				t.Errorf("%s printed %q", c.mv.name, out.String())
+			}
+		}
+	}
+}
+
 func TestAppMoveErrors(t *testing.T) {
 	w := newWorld(t)
 	for name, in := range map[string]HandlerInput{
@@ -516,19 +553,10 @@ func TestAppMoveErrors(t *testing.T) {
 		t.Errorf("version-list: %v", err)
 	}
 
-	// A user.conf that cannot be used stops before anything is asked.
-	in := w.in
-	in.UsersErr = models.NewAppError("userman.conf_invalid", nil)
-	_, err := appCmd(moveUpdate)(in)
-	wantID(t, err, "userman.conf_invalid")
-	if len(w.ask.asked) != 0 {
-		t.Error("asked")
-	}
-
 	// A development run has no install folder.
-	in = w.in
+	in := w.in
 	in.Apps = &installman.Manager{}
-	_, err = appCmd(moveUpdate)(in)
+	_, err := appCmd(moveUpdate)(in)
 	wantID(t, err, "installman.not_installed")
 
 	// Versions that cannot be used.
