@@ -230,7 +230,7 @@ func (m *Manager) Shortcut(ctx pkgman.Context_Context) (string, error) {
 	return m.offerLink(ctx)
 }
 
-// offerLink offers to make the fh shortcut, a link to this program, in
+// offerLink offers to make the fh shortcut, a link to LinkTarget, in
 // ~/.local/bin or ~/bin, whichever is on PATH first in that order. Other
 // folders on PATH often belong to a tool (nvm, go, cargo) and are never used.
 // It never replaces an fh that is not a link to a fetchhost program.
@@ -244,6 +244,11 @@ func (m *Manager) offerLink(ctx pkgman.Context_Context) (string, error) {
 	}
 	if pkgman.Strings_Contains(exe, pkgman.Path_filepath_SeparatorString+"go-build") {
 		return "This is a temporary build, so the \"fh\" command shortcut was not made. Build the program, then run its init-shortcut, or make it yourself: ln -s <path to fetchhost> ~/.local/bin/fh", nil
+	}
+
+	target := m.LinkTarget
+	if target == "" {
+		target = exe
 	}
 
 	home, err := pkgman.OS_UserHomeDir()
@@ -270,11 +275,12 @@ func (m *Manager) offerLink(ctx pkgman.Context_Context) (string, error) {
 			break
 		}
 		if info.Mode()&pkgman.IO_fs_ModeSymlink != 0 {
-			target, err := pkgman.Path_filepath_EvalSymlinks(link)
-			if err == nil && target == exe {
-				return "The \"fh\" command shortcut is already created and points at: \"" + link + "\" -> \"" + target + "\"", nil
-			}
 			dest, _ := pkgman.OS_Readlink(link)
+			real, err := pkgman.Path_filepath_EvalSymlinks(link)
+			// A link straight to one installed version would miss updates.
+			if err == nil && (dest == target || real == exe && dest != exe) {
+				return "The \"fh\" command shortcut is already created and points at: \"" + link + "\" -> \"" + dest + "\"", nil
+			}
 			if pkgman.Path_filepath_Base(dest) == "fetchhost" {
 				place = link // an older fetchhost link
 				break
@@ -289,17 +295,17 @@ func (m *Manager) offerLink(ctx pkgman.Context_Context) (string, error) {
 		return noShortcutDir(), nil
 	}
 
-	yes, err := m.Ask.AskYesNo(ctx, "Make \"fh\" command shortcut at "+place+", pointing at "+exe+"? (y/n)")
+	yes, err := m.Ask.AskYesNo(ctx, "Make \"fh\" command shortcut at "+place+", pointing at "+target+"? (y/n)")
 	if err != nil {
 		return "", err
 	}
 	if !yes {
 		return "Did not make the \"fh\" command shortcut.", nil
 	}
-	if err := tools.ReplaceSymlink(place, exe); err != nil {
+	if err := tools.ReplaceSymlink(place, target); err != nil {
 		return "", err
 	}
-	return "Made \"fh\" command shortcut: \"" + place + "\" -> \"" + exe + "\"\n" +
+	return "Made \"fh\" command shortcut: \"" + place + "\" -> \"" + target + "\"\n" +
 		"If \"fh\" is not found in this terminal, run \"hash -r\", open a new terminal, or log out and back in.", nil
 }
 

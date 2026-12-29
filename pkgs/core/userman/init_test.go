@@ -199,7 +199,7 @@ func TestShortcutChild(t *testing.T) {
 	if a := pkgman.OS_Getenv("FH_TEST_ANSWERS"); a != "" {
 		script = pkgman.Strings_Split(a, ",")
 	}
-	m := &Manager{Ask: &fakeAsk{script: script}, Out: &pkgman.Bytes_Buffer{}}
+	m := &Manager{Ask: &fakeAsk{script: script}, Out: &pkgman.Bytes_Buffer{}, LinkTarget: pkgman.OS_Getenv("FH_TEST_LINK_TARGET")}
 	out, err := m.offerLink(ctx())
 	if err != nil {
 		out = "ERR " + err.Error()
@@ -222,10 +222,10 @@ func TestShortcut(t *testing.T) {
 	}
 	exe, _ = pkgman.Path_filepath_EvalSymlinks(exe)
 
-	run := func(t *testing.T, home, path, answers string) string {
+	runAs := func(t *testing.T, exe, target, home, path, answers string) string {
 		t.Helper()
 		cmd := pkgman.OS_exec_CommandContext(ctx(), exe, "-test.run=^TestShortcutChild$", "-test.count=1")
-		cmd.Env = []string{"FH_TEST_SHORTCUT_CHILD=1", "HOME=" + home, "PATH=" + path, "FH_TEST_ANSWERS=" + answers, "SHELL=/bin/sh"}
+		cmd.Env = []string{"FH_TEST_SHORTCUT_CHILD=1", "HOME=" + home, "PATH=" + path, "FH_TEST_ANSWERS=" + answers, "FH_TEST_LINK_TARGET=" + target, "SHELL=/bin/sh"}
 		raw, err := cmd.Output()
 		for _, line := range pkgman.Strings_Split(string(raw), "\n") {
 			if q, ok := pkgman.Strings_CutPrefix(line, "RESULT "); ok {
@@ -235,6 +235,10 @@ func TestShortcut(t *testing.T) {
 		}
 		t.Fatalf("no result: %v\n%s", err, raw)
 		return ""
+	}
+	run := func(t *testing.T, home, path, answers string) string {
+		t.Helper()
+		return runAs(t, exe, "", home, path, answers)
 	}
 	type dirs struct{ home, local, bin string }
 	newHome := func(t *testing.T) dirs {
@@ -307,6 +311,56 @@ func TestShortcut(t *testing.T) {
 		// With ~/bin also on PATH, it goes there instead.
 		if out := run(t, d.home, d.local+":"+d.bin, "y"); linkTo(t, pkgman.Path_filepath_Join(d.bin, "fh")) != exe {
 			t.Errorf("fallback: %q", out)
+		}
+	})
+	t.Run("an installed copy's shortcut follows updates", func(t *testing.T) {
+		d := newHome(t)
+		app := pkgman.Path_filepath_Join(d.home, "client", "app")
+		v1 := pkgman.Path_filepath_Join(app, "0.1.0", "fetchhost")
+		v2 := pkgman.Path_filepath_Join(app, "0.1.1", "fetchhost")
+		current := pkgman.Path_filepath_Join(app, "current")
+		target := pkgman.Path_filepath_Join(current, "fetchhost")
+		for _, v := range []string{v1, v2} {
+			pkgman.OS_MkdirAll(pkgman.Path_filepath_Dir(v), 0o755)
+			if err := pkgman.OS_WriteFile(v, data, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		pkgman.OS_Symlink("0.1.0", current)
+		link := pkgman.Path_filepath_Join(d.local, "fh")
+		dest := func() string { s, _ := pkgman.OS_Readlink(link); return s }
+
+		out := runAs(t, v1, target, d.home, d.local, "y")
+		if dest() != target || linkTo(t, link) != v1 {
+			t.Errorf("made: %q -> %q", out, dest())
+		}
+		// After an update the same shortcut runs the new version.
+		pkgman.OS_Remove(current)
+		pkgman.OS_Symlink("0.1.1", current)
+		if got := linkTo(t, link); got != v2 {
+			t.Errorf("after an update it runs %q", got)
+		}
+		// Asked by either version, it is there already.
+		for _, v := range []string{v1, v2} {
+			if out := runAs(t, v, target, d.home, d.local, ""); !pkgman.Strings_Contains(out, "is already created") {
+				t.Errorf("again: %q", out)
+			}
+		}
+		// A link to one version's folder is replaced.
+		for _, v := range []string{v1, v2} {
+			pkgman.OS_Remove(link)
+			pkgman.OS_Symlink(v, link)
+			if out := runAs(t, v2, target, d.home, d.local, "y"); dest() != target {
+				t.Errorf("fixed link %q: %q", v, out)
+			}
+		}
+		// The user's own link to the install folder's fh is kept.
+		inner := pkgman.Path_filepath_Join(d.home, "client", "fh")
+		pkgman.OS_Symlink("app/current/fetchhost", inner)
+		pkgman.OS_Remove(link)
+		pkgman.OS_Symlink(inner, link)
+		if out := runAs(t, v2, target, d.home, d.local, ""); !pkgman.Strings_Contains(out, "is already created") || dest() != inner {
+			t.Errorf("own link: %q", out)
 		}
 	})
 	t.Run("an older fetchhost link is replaced", func(t *testing.T) {

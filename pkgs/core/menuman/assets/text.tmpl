@@ -65,14 +65,34 @@ fetchhost: {{.Names}} command{{if .Plural}}s{{end}}
   fh help all                    Show help for all sections and commands
 {{- end}}
 
+{{define "line" -}}
+------------------------------------------------------------------------
+{{- end}}
+
 {{define "help_top" -}}
 {{template "help_lines"}}
 
 {{template "examples"}}
 
-------------------------------------------------------------------------
+{{template "line"}}
+{{- end}}
 
-{{.Heading}}
+{{define "help_list" -}}
+{{template "help_top"}}
+Command Sections:
+{{.}}
+{{- end}}
+
+{{define "help_all" -}}
+{{template "help_top"}}
+All Sections & Commands
+{{template "line"}}
+{{.Internal}}
+
+{{template "line"}}
+=== Database ===
+
+{{.DB}}
 {{- end}}
 
 {{define "section" -}}

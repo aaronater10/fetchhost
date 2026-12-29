@@ -16,6 +16,7 @@ type Manager struct {
 	Ask        models.Prompter
 	Out        pkgman.IO_Writer
 	AppVersion string
+	LinkTarget string       // what the fh shortcut points at, "" = this program's own file
 	Clock      models.Clock // nil = the system clock
 }
 

@@ -31,7 +31,7 @@ func Help(in HelpInput) (string, *models.AppError) {
 	case "":
 		return withNotice(listView(sections, in), anyCustom(sections)), nil
 	case "all":
-		return withNotice(allView(sections, in), anyCustom(sections)), nil
+		return withNotice(allView(in), anyCustom(sections)), nil
 	}
 
 	var secs []dbman.HelpSection
@@ -70,13 +70,23 @@ func Help(in HelpInput) (string, *models.AppError) {
 // allSections joins the DB sections and alias groups with the internal
 // section, A to Z by name.
 func allSections(in HelpInput) []dbman.HelpSection {
-	var out []dbman.HelpSection
-	if in.DB != nil {
-		out = in.DB.HelpTree()
-	}
-	out = append(out, internalSection(in.Internal))
-	pkgman.Sort_Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	out := append(dbSections(in), internalSection(in.Internal))
+	sortSections(out)
 	return out
+}
+
+// dbSections holds the DB sections and alias groups, A to Z by name.
+func dbSections(in HelpInput) []dbman.HelpSection {
+	if in.DB == nil {
+		return nil
+	}
+	out := in.DB.HelpTree()
+	sortSections(out)
+	return out
+}
+
+func sortSections(s []dbman.HelpSection) {
+	pkgman.Sort_Slice(s, func(i, j int) bool { return s[i].Name < s[j].Name })
 }
 
 // internalSection holds every command built into the app, with the output
@@ -103,16 +113,22 @@ func listView(sections []dbman.HelpSection, in HelpInput) string {
 	for _, s := range sections {
 		rows = append(rows, [2]string{s.Name, s.Help})
 	}
-	text := title("help", true) + "\n\n" + render("help_top", struct{ Heading string }{"Command Sections:"}) +
-		"\n" + Columns(indent, rows)
-	return withDBError(text, in)
+	text := title("help", true) + "\n\n" + render("help_list", Columns(indent, rows))
+	if in.DB == nil {
+		text += "\n\n" + render("db_missing", in.DBError)
+	}
+	return text
 }
 
-// allView is "help all": the help lines, the examples and every section with its commands.
-func allView(sections []dbman.HelpSection, in HelpInput) string {
-	text := title("help", true) + "\n\n" + render("help_top", struct{ Heading string }{"All Sections & Commands:"}) +
-		"\n\n" + sectionBlocks(sections)
-	return withDBError(text, in)
+// allView is "help all": the help lines, the examples, the internal section,
+// then every DB section with its commands, or why there is no DB.
+func allView(in HelpInput) string {
+	db := render("db_missing", in.DBError)
+	if in.DB != nil {
+		db = sectionBlocks(dbSections(in))
+	}
+	internal := sectionBlocks([]dbman.HelpSection{internalSection(in.Internal)})
+	return title("help", true) + "\n\n" + render("help_all", struct{ Internal, DB string }{internal, db})
 }
 
 // sectionsView is "help <Section>,...".
@@ -198,13 +214,6 @@ func withNotice(text string, custom bool) string {
 		return text
 	}
 	return text + "\n\n" + NoticeCustomDB()
-}
-
-func withDBError(text string, in HelpInput) string {
-	if in.DB != nil {
-		return text
-	}
-	return text + "\n\n" + render("db_missing", in.DBError)
 }
 
 func anyCustom(secs []dbman.HelpSection) bool {
