@@ -67,12 +67,9 @@ func Help(in HelpInput) (string, *models.AppError) {
 	return withNotice(commandsView(names, cmds), anyCustomEntry(cmds)), nil
 }
 
-// allSections joins the DB sections and alias groups with the internal
-// section, A to Z by name.
+// allSections is the internal section followed by those of the DB.
 func allSections(in HelpInput) []dbman.HelpSection {
-	out := append(dbSections(in), internalSection(in.Internal))
-	sortSections(out)
-	return out
+	return append([]dbman.HelpSection{internalSection(in.Internal)}, dbSections(in)...)
 }
 
 // dbSections holds the DB sections and alias groups, A to Z by name.
@@ -81,12 +78,8 @@ func dbSections(in HelpInput) []dbman.HelpSection {
 		return nil
 	}
 	out := in.DB.HelpTree()
-	sortSections(out)
+	pkgman.Sort_Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
-}
-
-func sortSections(s []dbman.HelpSection) {
-	pkgman.Sort_Slice(s, func(i, j int) bool { return s[i].Name < s[j].Name })
 }
 
 // internalSection holds every command built into the app, with the output

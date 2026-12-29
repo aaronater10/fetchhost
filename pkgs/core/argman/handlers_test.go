@@ -156,12 +156,18 @@ func TestHelpAndVersion(t *testing.T) {
 	if out, err := run(t, "help", HandlerInput{DB: db}); err != nil || !pkgman.Strings_Contains(out, line+"\nCommand Sections:\n") {
 		t.Errorf("help: %q %v", out, err)
 	}
-	// "help all" has Internal first, even before Disk, then the DB's part.
+	// Internal is first, even before Disk. The rest is A to Z, alias sections too.
+	list := "Command Sections:\n  Internal  Internal fetchhost commands\n  Disk      Disk checks\n" +
+		"  Quick     Short names\n  System    System checks"
+	if out, err := run(t, "help", HandlerInput{DB: db}); err != nil || !pkgman.Strings_HasSuffix(out, list) {
+		t.Errorf("help order: %q %v", out, err)
+	}
+	// "help all" has Internal first, then the DB's part in the same order.
 	top := line + "\nAll Sections & Commands\n" + line + "\nInternal:\n"
 	dbPart := "\n\n" + line + "\n=== Database ===\n\n"
 	out, err = run(t, "help", HandlerInput{DB: db, Value: "all"})
-	_, list, okTop := pkgman.Strings_Cut(out, top)
-	internal, rest, okDB := pkgman.Strings_Cut(list, dbPart)
+	_, listed, okTop := pkgman.Strings_Cut(out, top)
+	internal, rest, okDB := pkgman.Strings_Cut(listed, dbPart)
 	if err != nil || !okTop || !okDB || pkgman.Strings_Contains(internal, "Disk:") || !pkgman.Strings_HasPrefix(rest, "Disk:\n") {
 		t.Errorf("help all: %q %v", out, err)
 	}
